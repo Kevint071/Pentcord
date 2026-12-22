@@ -1,149 +1,78 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import cloudinary from "@/lib/cloudinary";
-import { cookies } from "next/headers";
-import { extractPublicId } from "@/lib/extractPublicId"; // el mismo helper que usas en el registro local
+import { Prisma } from "@/generated/prisma/client";
+import { leerCuerpo, leerTexto } from "@/lib/entrada";
+import { ApiError, errorResponse, toErrorResponse } from "@/lib/errors";
+import { limpiarCuentaEliminada } from "@/lib/limpiarCuentaEliminada";
+import { prisma } from "@/lib/prisma";
+import { iniciarSesion } from "@/lib/tokens";
+import { MINIMO_DE_CONTRASENA, esCorreo } from "@/lib/validacion";
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { email, password, username } = body;
+    const cuerpo = await leerCuerpo(request);
+    const email = leerTexto(cuerpo.email, "email", 254);
+    const username = leerTexto(cuerpo.username, "username", 120);
+    const { password } = cuerpo;
 
-    if (
-      !email ||
-      !password ||
-      !username ||
-      typeof email !== "string" ||
-      typeof password !== "string" ||
-      typeof username !== "string"
-    ) {
-      return NextResponse.json(
-        { message: "Faltan campos: email, password y username son requeridos" },
-        { status: 400 },
+    if (!esCorreo(email)) {
+      throw new ApiError("VALIDATION_ERROR", "El correo no es válido", {
+        campo: "email",
+      });
+    }
+    if (typeof password !== "string" || password.length < MINIMO_DE_CONTRASENA) {
+      throw new ApiError(
+        "VALIDATION_ERROR",
+        `La contraseña debe tener al menos ${MINIMO_DE_CONTRASENA} caracteres`,
+        { campo: "password" },
       );
     }
 
-    // Buscar por email (activo o previamente eliminado)
-    const existingByEmail = await prisma.user.findUnique({ where: { email } });
+    // Activa o eliminada: una cuenta eliminada se puede volver a crear.
+    const existente = await prisma.user.findUnique({ where: { email } });
 
-    // El username no puede estar tomado por OTRO usuario activo
-    const usernameTaken = await prisma.user.findFirst({
-      where: {
-        username,
-        eliminadoEn: null,
-        ...(existingByEmail ? { id: { not: existingByEmail.id } } : {}),
-      },
+    // El nombre es único en la base de datos, también entre las eliminadas.
+    const nombreOcupado = await prisma.user.findFirst({
+      where: { username, ...(existente ? { id: { not: existente.id } } : {}) },
     });
-
-    if (usernameTaken) {
-      return NextResponse.json(
-        { message: "El nombre de usuario ya está en uso" },
-        { status: 409 },
-      );
+    if (nombreOcupado) {
+      throw new ApiError("CONFLICT", "El nombre de usuario ya está en uso");
+    }
+    if (existente && existente.eliminadoEn === null) {
+      throw new ApiError("CONFLICT", "El correo ya está en uso");
     }
 
-    if (existingByEmail && existingByEmail.eliminadoEn === null) {
-      return NextResponse.json(
-        { message: "El correo ya está en uso" },
-        { status: 409 },
-      );
-    }
+    const datos = {
+      username,
+      password: await bcrypt.hash(password, 10),
+      metodoAutenticacion: "local",
+      googleId: null,
+    } as const;
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-    let user: { id: number; email: string | null; username: string };
+    const user = existente
+      ? await prisma.user.update({
+          where: { id: existente.id },
+          data: { ...(await limpiarCuentaEliminada(existente)), ...datos },
+        })
+      : await prisma.user.create({ data: { ...datos, email } });
 
-    if (existingByEmail && existingByEmail.eliminadoEn !== null) {
-      // --- Cuenta previamente eliminada: reactivar en limpio ---
-
-      // 1. Borrar sus favoritos
-      await prisma.favorito.deleteMany({
-        where: { userId: existingByEmail.id },
-      });
-
-      // 2. Borrar foto de perfil vieja en Cloudinary (si existe)
-      if (existingByEmail.fotoPerfilUrl) {
-        const publicId = extractPublicId(existingByEmail.fotoPerfilUrl);
-        if (publicId) {
-          try {
-            await cloudinary.uploader.destroy(publicId);
-          } catch (err) {
-            console.error("Error eliminando foto anterior de Cloudinary:", err);
-            // No bloqueamos el registro si falla el borrado en Cloudinary
-          }
-        }
-      }
-
-      // 3. Resetear el registro como si fuera un usuario nuevo
-      user = await prisma.user.update({
-        where: { id: existingByEmail.id },
-        data: {
-          username,
-          password: hashedPassword,
-          metodoAutenticacion: "local",
-          googleId: null,
-          rol: "musico",
-          fotoPerfilUrl: null,
-          eliminadoEn: null,
-          creadoEn: new Date(),
-        },
-        select: { id: true, email: true, username: true },
-      });
-    } else {
-      // --- Usuario totalmente nuevo ---
-      user = await prisma.user.create({
-        data: {
-          email,
-          username,
-          password: hashedPassword,
-          metodoAutenticacion: "local",
-          creadoEn: new Date(),
-        },
-        select: { id: true, email: true, username: true },
-      });
-    }
-
-    // Generar access token y refresh token, ambos HS256
-    const accesstoken = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET as string,
-      { algorithm: "HS256", expiresIn: "15m" },
-    );
-
-    const refreshtoken = jwt.sign(
-      { id: user.id },
-      process.env.JWT_REFRESH_SECRET as string,
-      { algorithm: "HS256", expiresIn: "7d" },
-    );
-
-    const cookieStore = await cookies();
-    // Guardar tokens en cookies httpOnly
-    cookieStore.set("accesstoken", accesstoken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 30, // 15 minutos
-    });
-
-    cookieStore.set("refreshToken", refreshtoken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 días
-    });
+    await iniciarSesion(user);
 
     return NextResponse.json(
-      { message: "Usuario registrado con éxito", user },
+      {
+        message: "Usuario registrado con éxito",
+        user: { id: user.id, email: user.email, username: user.username },
+      },
       { status: 201 },
     );
   } catch (error) {
-    console.error("Error en el registro:", error);
-    return NextResponse.json(
-      { message: "Error interno del servidor" },
-      { status: 500 },
-    );
+    // Dos registros a la vez con el mismo correo o nombre.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return errorResponse("CONFLICT", "El correo o el nombre ya está en uso");
+    }
+    return toErrorResponse(error);
   }
 }

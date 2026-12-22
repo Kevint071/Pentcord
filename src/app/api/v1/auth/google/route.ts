@@ -1,191 +1,133 @@
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import jwt from "jsonwebtoken";
+import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { OAuth2Client } from "google-auth-library";
-import cloudinary from "@/lib/cloudinary"; // ajusta al path que uses
-import { extractPublicId } from "@/lib/extractPublicId"; // el mismo helper que usas en el registro local
+import { prisma } from "@/lib/prisma";
+import { COOKIE_DE_GOOGLE, urlDeLaApp, urlDeRetorno } from "@/lib/google";
+import { limpiarCuentaEliminada } from "@/lib/limpiarCuentaEliminada";
+import { iniciarSesion } from "@/lib/tokens";
+import { rutaInterna } from "@/lib/validacion";
 
-// Helper: genera un username disponible (no tomado por otro usuario activo)
-async function getAvailableUsername(base: string, excludeId?: number) {
-  let candidate = base;
-  let suffix = 0;
+/** Códigos que `PantallaDeLogin` traduce a un mensaje. */
+type Fallo = "google" | "google-cancelado" | "google-correo-en-uso";
 
-  while (true) {
-    const taken = await prisma.user.findFirst({
+/** Un nombre de usuario libre. Cuentan también los de cuentas eliminadas. */
+async function nombreDisponible(base: string, excluirId?: number) {
+  let candidato = base;
+  for (let sufijo = 1; ; sufijo += 1) {
+    const ocupado = await prisma.user.findFirst({
       where: {
-        username: candidate,
-        eliminadoEn: null,
-        ...(excludeId ? { id: { not: excludeId } } : {}),
+        username: candidato,
+        ...(excluirId ? { id: { not: excluirId } } : {}),
       },
     });
-
-    if (!taken) return candidate;
-
-    suffix += 1;
-    candidate = `${base}${suffix}`;
+    if (!ocupado) return candidato;
+    candidato = `${base}${sufijo}`;
   }
 }
 
-const googleClient = new OAuth2Client(
-  process.env.GOOGLE_CLIENT_ID,
-  process.env.GOOGLE_CLIENT_SECRET,
-  "http://localhost:3000/api/v1/auth/google",
-);
+/** Cambia el código por la identidad verificada de Google, o `null`. */
+async function identificar(code: string) {
+  const cliente = new OAuth2Client(
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_SECRET,
+    urlDeRetorno(),
+  );
+  const { tokens } = await cliente.getToken(code);
+  if (!tokens.id_token) return null;
 
-export async function GET(request: NextRequest) {
+  const ticket = await cliente.verifyIdToken({
+    idToken: tokens.id_token,
+    audience: process.env.GOOGLE_CLIENT_ID,
+  });
+  const datos = ticket.getPayload();
+  if (!datos?.email || !datos.email_verified) return null;
+  return { googleId: datos.sub, email: datos.email, nombre: datos.name };
+}
+
+/** La cuenta de esa identidad, o `null` si su correo es de otra cuenta activa. */
+async function buscarOCrear({
+  googleId,
+  email,
+  nombre,
+}: {
+  googleId: string;
+  email: string;
+  nombre?: string;
+}) {
+  const existente =
+    (await prisma.user.findUnique({ where: { googleId } })) ??
+    (await prisma.user.findUnique({ where: { email } }));
+
+  if (existente && existente.eliminadoEn === null) {
+    // El registro local no verifica el correo: unir las dos cuentas dejaría
+    // dentro a quien hubiera registrado antes el correo de otra persona.
+    return existente.googleId === googleId ? existente : null;
+  }
+
+  const username = await nombreDisponible(
+    (nombre?.trim() || email.split("@")[0]).slice(0, 100),
+    existente?.id,
+  );
+
+  if (existente) {
+    return prisma.user.update({
+      where: { id: existente.id },
+      data: {
+        ...(await limpiarCuentaEliminada(existente)),
+        username,
+        password: null,
+        metodoAutenticacion: "google",
+        googleId,
+      },
+    });
+  }
+
+  return prisma.user.create({
+    data: { email, username, googleId, metodoAutenticacion: "google" },
+  });
+}
+
+/** La vuelta de Google. Siempre termina en una pantalla de la app. */
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const cookieStore = await cookies();
+
+  const [, state, destino] =
+    /^([^:]+):(.*)$/.exec(cookieStore.get(COOKIE_DE_GOOGLE)?.value ?? "") ?? [];
+  cookieStore.delete(COOKIE_DE_GOOGLE);
+  const volverA = rutaInterna(destino);
+
+  function fallar(error: Fallo) {
+    const url = new URL("/login", urlDeLaApp());
+    url.searchParams.set("error", error);
+    url.searchParams.set("volverA", volverA);
+    return NextResponse.redirect(url);
+  }
+
   try {
-    const { searchParams } = new URL(request.url);
+    // Sin el `state` que se guardó al salir, esta vuelta no la pidió este
+    // navegador: alguien podría estar metiéndolo en otra cuenta.
+    if (!state || searchParams.get("state") !== state) return fallar("google");
 
     const code = searchParams.get("code");
-
     if (!code) {
-      return NextResponse.json(
-        { error: "No se recibió el código de Google" },
-        { status: 400 },
+      return fallar(
+        searchParams.get("error") === "access_denied"
+          ? "google-cancelado"
+          : "google",
       );
     }
 
-    // 1. Intercambiar el code por tokens
-    const { tokens } = await googleClient.getToken(code);
+    const identidad = await identificar(code);
+    if (!identidad) return fallar("google");
 
-    if (!tokens.id_token) {
-      return NextResponse.json(
-        { error: "Google no devolvió un ID token" },
-        { status: 401 },
-      );
-    }
+    const user = await buscarOCrear(identidad);
+    if (!user) return fallar("google-correo-en-uso");
 
-    // 2. Verificar el ID token
-    const ticket = await googleClient.verifyIdToken({
-      idToken: tokens.id_token,
-      audience: process.env.GOOGLE_CLIENT_ID,
-    });
-
-    const payload = ticket.getPayload();
-
-    if (!payload || !payload.email) {
-      return NextResponse.json(
-        { error: "Token de Google inválido" },
-        { status: 401 },
-      );
-    }
-
-    const { sub: googleId, email, name, picture, email_verified } = payload;
-
-    if (!email_verified) {
-      return NextResponse.json(
-        { message: "El email de Google no está verificado" },
-        { status: 401 },
-      );
-    }
-
-    // 2. Buscar por email (activo o previamente eliminado)
-    const existingByEmail = await prisma.user.findUnique({ where: { email } });
-
-    let user: { id: number; email: string | null; username: string };
-
-    if (existingByEmail && existingByEmail.eliminadoEn === null) {
-      // --- Cuenta activa: solo iniciar sesión ---
-      user = existingByEmail;
-    } else {
-      // Necesitamos un username disponible (activo) para crear/reactivar
-      const baseUsername = name ?? email.split("@")[0];
-      const username = await getAvailableUsername(
-        baseUsername,
-        existingByEmail?.id,
-      );
-
-      if (existingByEmail && existingByEmail.eliminadoEn !== null) {
-        // --- Cuenta previamente eliminada: reactivar en limpio ---
-
-        // 1. Borrar sus favoritos
-        await prisma.favorito.deleteMany({
-          where: { userId: existingByEmail.id },
-        });
-
-        // 2. Borrar foto de perfil vieja en Cloudinary (si existe)
-        if (existingByEmail.fotoPerfilUrl) {
-          const publicId = extractPublicId(existingByEmail.fotoPerfilUrl);
-          if (publicId) {
-            try {
-              await cloudinary.uploader.destroy(publicId);
-            } catch (err) {
-              console.error(
-                "Error eliminando foto anterior de Cloudinary:",
-                err,
-              );
-            }
-          }
-        }
-
-        // 3. Resetear el registro como si fuera un usuario nuevo
-        user = await prisma.user.update({
-          where: { id: existingByEmail.id },
-          data: {
-            username,
-            password: null,
-            metodoAutenticacion: "google",
-            googleId,
-            rol: "musico",
-            // fotoPerfilUrl: picture ?? null,
-            eliminadoEn: null,
-            creadoEn: new Date(),
-          },
-          select: { id: true, email: true, username: true },
-        });
-      } else {
-        // --- Usuario totalmente nuevo ---
-        user = await prisma.user.create({
-          data: {
-            email,
-            username,
-            googleId,
-            metodoAutenticacion: "google",
-            // fotoPerfilUrl: picture ?? null,
-            creadoEn: new Date(),
-          },
-          select: { id: true, email: true, username: true },
-        });
-      }
-    }
-
-    // Generar access token y refresh token, ambos HS256
-    const accesstoken = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET as string,
-      { algorithm: "HS256", expiresIn: "15m" },
-    );
-
-    const refreshtoken = jwt.sign(
-      { id: user.id },
-      process.env.JWT_REFRESH_SECRET as string,
-      { algorithm: "HS256", expiresIn: "7d" },
-    );
-
-    const cookieStore = await cookies();
-    // Guardar tokens en cookies httpOnly
-    cookieStore.set("accesstoken", accesstoken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 15, // 15 minutos
-    });
-
-    cookieStore.set("refreshToken", refreshtoken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 días
-    });
-
-    return NextResponse.redirect(new URL("/", request.url));
+    await iniciarSesion(user);
+    return NextResponse.redirect(new URL(volverA, urlDeLaApp()));
   } catch (error) {
-    return NextResponse.json(
-      { message: "Error interno del servidor" },
-      { status: 500 },
-    );
+    console.error("Error al entrar con Google:", error);
+    return fallar("google");
   }
 }

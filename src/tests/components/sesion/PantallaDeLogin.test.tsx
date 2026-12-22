@@ -6,11 +6,16 @@ import { PantallaDeLogin } from "@/components/sesion/PantallaDeLogin";
 const refrescar = vi.fn().mockResolvedValue(undefined);
 const replace = vi.fn();
 let volverA: string | null = null;
+let errorEnUrl: string | null = null;
 let estado: "cargando" | "autenticado" | "anonimo" = "anonimo";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(volverA ? { volverA } : {}),
+  useSearchParams: () => 
+    new URLSearchParams({
+      ...(volverA ? { volverA } : {}),
+      ...(errorEnUrl ? { error: errorEnUrl } : {}),
+    }),
 }));
 
 vi.mock("@/lib/sesion/SesionProvider", () => ({
@@ -28,6 +33,7 @@ let fetchSimulado: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   volverA = null;
+  errorEnUrl = null;
   estado = "anonimo";
   fetchSimulado = vi.fn();
   vi.stubGlobal("fetch", fetchSimulado);
@@ -87,6 +93,36 @@ describe("PantallaDeLogin", () => {
     expect(screen.getByText("Escribe tu contraseña.")).toBeInTheDocument();
   });
 
+  test("al crear cuenta pide un correo válido y 8 caracteres", async () => {
+    const user = userEvent.setup();
+    render(<PantallaDeLogin />);
+
+    await user.click(screen.getByRole("radio", { name: "Crear cuenta" }));
+    await user.type(screen.getByLabelText("Nombre de usuario"), "ana");
+    await user.type(screen.getByLabelText("Correo"), "ana@pentcord");
+    await user.type(screen.getByLabelText("Contraseña"), "corta");
+    await user.click(screen.getByRole("button", { name: "Crear cuenta" }));
+
+    expect(screen.getByText("Ese correo no es válido.")).toBeInTheDocument();
+    expect(screen.getByText("Usa al menos 8 caracteres.")).toBeInTheDocument();
+    expect(fetchSimulado).not.toHaveBeenCalled();
+  });
+
+  test("explica por qué falló la entrada con Google", () => {
+    errorEnUrl = "google-correo-en-uso";
+    render(<PantallaDeLogin />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Ya hay una cuenta con ese correo");
+  });
+
+  test("no sale de la app aunque volverA apunte fuera", () => {
+    estado = "autenticado";
+    volverA = "//evil.example";
+    render(<PantallaDeLogin />);
+
+    expect(replace).toHaveBeenCalledWith("/");
+  });
+
   test("credenciales inválidas muestran un aviso genérico y no autentican", async () => {
     fetchSimulado.mockResolvedValue(
       respuestaFalsa({ message: "Credenciales invalidas" }, 401),
@@ -118,14 +154,10 @@ describe("PantallaDeLogin", () => {
     const user = userEvent.setup();
     render(<PantallaDeLogin />);
 
-    expect(screen.getByText("/versiones/12?tono=D")).toBeInTheDocument();
-
     await user.type(screen.getByLabelText("Correo"), "a@a.com");
     await user.type(screen.getByLabelText("Contraseña"), "clave");
     await user.click(screen.getByRole("button", { name: "Entrar" }));
 
-    expect(await screen.findByText("/versiones/12?tono=D", { selector: "code" }))
-      .toBeInTheDocument();
     expect(replace).toHaveBeenCalledWith("/versiones/12?tono=D");
   });
 
@@ -156,7 +188,7 @@ describe("PantallaDeLogin", () => {
     const campo = screen.getByLabelText("Contraseña");
     expect(campo).toHaveAttribute("type", "password");
 
-    await user.click(screen.getByRole("button", { name: "Mostrar" }));
+    await user.click(screen.getByRole("button", { name: "Mostrar la contraseña" }));
     expect(campo).toHaveAttribute("type", "text");
   });
 });
