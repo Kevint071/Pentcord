@@ -1,69 +1,48 @@
 import { NextResponse } from "next/server";
 import cloudinary from "@/lib/cloudinary";
-import { getUserFromToken } from "@/lib/getUserFromToken";
+import { ApiError, toErrorResponse } from "@/lib/errors";
+import { LIMITE_FOTO, esFoto } from "@/lib/foto";
+import { exigirUsuario } from "@/lib/permisos";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: Request) {
   try {
-    const { userId, error } = await getUserFromToken(request);
+    const { userId } = await exigirUsuario(request);
 
-    if (error || !userId) {
-      return NextResponse.json(
-        { error: error || "Usuario no autenticado" },
-        { status: 401 },
-      );
+    const formData = await request.formData().catch(() => null);
+    const file = formData?.get("file");
+    if (!(file instanceof File)) {
+      throw new ApiError("VALIDATION_ERROR", "No se subió ningún archivo");
+    }
+    if (file.size > LIMITE_FOTO) {
+      throw new ApiError("PAYLOAD_TOO_LARGE", "La imagen pesa más de 10 MB");
     }
 
-    const formData = await request.formData();
-    const file = formData.get("file") as File | null;
-
-    if (!file) {
-      return NextResponse.json(
-        { error: "No se subió ningún archivo" },
-        { status: 400 },
-      );
+    const buffer = Buffer.from(await file.arrayBuffer());
+    if (!esFoto(buffer)) {
+      throw new ApiError("VALIDATION_ERROR", "La foto debe ser JPG, PNG o WebP");
     }
 
-    // Convertir el archivo a Buffer
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    // Subir a Cloudinary mediante un Upload Stream
-    const uploadResult = await new Promise((resolve, reject) => {
-      const uploadStream = cloudinary.uploader.upload_stream(
-        {
-          folder: "pentcord_imagenes/perfiles", // Carpeta específica para fotos de perfil
-          public_id: `user_${userId}`, // Identifica la imagen con el usuario
-          overwrite: true, // Reemplaza la foto anterior del mismo usuario
-          resource_type: "image",
-        },
-        (error, result) => {
-          if (error) reject(error);
-          else resolve(result);
-        },
-      );
-
-      uploadStream.end(buffer);
-    });
-
-    // uploadResult contiene la URL pública y datos de la imagen
-    const { secure_url, public_id } = uploadResult as {
+    const { secure_url, public_id } = await new Promise<{
       secure_url: string;
       public_id: string;
-    };
+    }>((resolve, reject) => {
+      cloudinary.uploader
+        .upload_stream(
+          {
+            folder: "pentcord_imagenes/perfiles",
+            public_id: `user_${userId}`,
+            overwrite: true, // Reemplaza la foto anterior del mismo usuario
+            resource_type: "image",
+          },
+          (error, result) => (result ? resolve(result) : reject(error)),
+        )
+        .end(buffer);
+    });
 
-    // Aquí deberías guardar/actualizar secure_url en tu base de datos
-    // asociado al userId, por ejemplo:
     await prisma.user.update({
       where: { id: userId },
-      data: {
-        fotoPerfilUrl: secure_url, // Nombre exacto del campo en schema.prisma
-      },
-      select: {
-        id: true,
-        email: true,
-        fotoPerfilUrl: true,
-      },
+      data: { fotoPerfilUrl: secure_url },
     });
 
     return NextResponse.json(
@@ -71,10 +50,6 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
-    console.error("Error al subir imagen:", error);
-    return NextResponse.json(
-      { error: "Error al procesar la imagen" },
-      { status: 500 },
-    );
+    return toErrorResponse(error);
   }
 }
