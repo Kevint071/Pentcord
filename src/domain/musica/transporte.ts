@@ -15,7 +15,7 @@
  * honesta de subirle tres semitonos a algo que no se sabe leer.
  */
 import { nombrarAcorde } from "./acordes";
-import { distanciaEnSemitonos } from "./notas";
+import { alteracionDe, distanciaEnSemitonos } from "./notas";
 import type {
   Acorde,
   AcordeToken,
@@ -82,7 +82,7 @@ function transportarToken(
   const acorde = transportarAcorde(token.acorde, semitonos);
   return {
     acorde,
-    literal: nombrarAcorde(acorde, hasta),
+    literal: nombrarAcorde(acorde, alteracionDe(hasta)),
     linea: token.linea,
     columna: token.columna,
   };

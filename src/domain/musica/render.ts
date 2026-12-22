@@ -18,14 +18,15 @@
  * resultado valga en la pantalla, en un volcado a texto plano y en el
  * servidor.
  */
-import { acordeAGrado } from "./grados";
+import { acordeAGrado, alteracionDeGrados } from "./grados";
 import { nombrarAcorde } from "./acordes";
-import { claseDeTono } from "./notas";
+import { alteracionDe, claseDeTono } from "./notas";
 import { transportarDocumento } from "./transporte";
 import type {
+  Acorde,
   AcordeToken,
+  Alteracion,
   CifradoRenderizado,
-  ClaseDePitch,
   DocumentoChordPro,
   LineaDocumento,
   LineaRenderizada,
@@ -40,29 +41,50 @@ export type OpcionesDeRender = {
   /** El tono que hay en pantalla ahora mismo. */
   tono: Tono;
   modo: ModoDeAcordes;
+  /** La canción está en modo menor: `tono` es su tónica menor. */
+  menor?: boolean;
+  /** Sostenidos o bemoles. Sin él, lo que corresponde al tono y al modo. */
+  alteracion?: Alteracion;
 };
+
+/** El signo con el que se empieza a leer, si nadie elige otro. */
+export function alteracionInicial(
+  tono: Tono,
+  menor: boolean,
+  modo: ModoDeAcordes,
+): Alteracion {
+  return modo === "grados" ? alteracionDeGrados(menor) : alteracionDe(tono, menor);
+}
 
 export function renderizar(
   documento: DocumentoChordPro,
-  { tonoOriginal, tono, modo }: OpcionesDeRender,
+  {
+    tonoOriginal,
+    tono,
+    modo,
+    menor = false,
+    alteracion = alteracionInicial(tono, menor, modo),
+  }: OpcionesDeRender,
 ): CifradoRenderizado {
   const transportado = transportarDocumento(documento, tonoOriginal, tono);
   const tonica = claseDeTono(tono);
+  const nombrar = (acorde: Acorde) =>
+    modo === "grados"
+      ? acordeAGrado(acorde, tonica, menor, alteracion)
+      : nombrarAcorde(acorde, alteracion);
 
   return {
     tono,
     modo,
     lineas: transportado.lineas.map((linea) =>
-      renderizarLinea(linea, tono, tonica, modo),
+      renderizarLinea(linea, nombrar),
     ),
   };
 }
 
 function renderizarLinea(
   linea: LineaDocumento,
-  tono: Tono,
-  tonica: ClaseDePitch,
-  modo: ModoDeAcordes,
+  nombrar: (acorde: Acorde) => string,
 ): LineaRenderizada {
   if (linea.tipo === "vacia") return { tipo: "vacia" };
   if (linea.tipo === "directiva") {
@@ -70,7 +92,7 @@ function renderizarLinea(
   }
 
   const segmentos: SegmentoRenderizado[] = linea.segmentos.map((segmento) => ({
-    acorde: nombrarToken(segmento.acorde, tono, tonica, modo),
+    acorde: nombrarToken(segmento.acorde, nombrar),
     reconocido: segmento.acorde === null || segmento.acorde.acorde !== null,
     texto: segmento.texto,
   }));
@@ -92,15 +114,9 @@ function renderizarLinea(
 
 function nombrarToken(
   token: AcordeToken | null,
-  tono: Tono,
-  tonica: ClaseDePitch,
-  modo: ModoDeAcordes,
+  nombrar: (acorde: Acorde) => string,
 ): string | null {
   if (token === null) return null;
   // No reconocido: se muestra tal y como lo escribió quien aportó la versión.
-  if (token.acorde === null) return token.literal;
-
-  return modo === "grados"
-    ? acordeAGrado(token.acorde, tonica)
-    : nombrarAcorde(token.acorde, tono);
+  return token.acorde === null ? token.literal : nombrar(token.acorde);
 }

@@ -22,11 +22,13 @@
  */
 export {
   TONOS,
+  alteracionDe,
   claseDePitch,
   claseDeTono,
   distanciaEnSemitonos,
   esTono,
   nombrarNota,
+  nombrarTonalidad,
 } from "./notas";
 
 export {
@@ -41,14 +43,15 @@ export { DIRECTIVAS, parsearChordPro } from "./chordpro";
 
 export { transportarAcorde, transportarDocumento } from "./transporte";
 
-export { GRADO_POR_SEMITONO, acordeAGrado, gradoAAcorde } from "./grados";
+export { acordeAGrado, gradoAAcorde } from "./grados";
 
-export { renderizar } from "./render";
+export { alteracionInicial, renderizar } from "./render";
 export type { OpcionesDeRender } from "./render";
 
 export type {
   Acorde,
   AcordeToken,
+  Alteracion,
   Calidad,
   CifradoRenderizado,
   ClaseDePitch,

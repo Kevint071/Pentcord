@@ -11,7 +11,7 @@
  * aportante escribió `CMaj7`, el visor muestra `Cmaj7`.
  */
 import { claseDePitch, nombrarNota } from "./notas";
-import type { Acorde, Calidad, ClaseDePitch, Tono } from "./tipos";
+import type { Acorde, Alteracion, Calidad, ClaseDePitch } from "./tipos";
 
 /** Orden estable, usado también por la suite de precisión de A.7. */
 export const CALIDADES: readonly Calidad[] = [
@@ -170,9 +170,9 @@ export function parsearAcorde(texto: string): Acorde | null {
   return { raiz, calidad, bajo };
 }
 
-/** Escribe un acorde con la ortografía que pide la tonalidad activa. */
-export function nombrarAcorde(acorde: Acorde, tonalidad: Tono): string {
-  const cuerpo = nombrarNota(acorde.raiz, tonalidad) + SUFIJO_DE_CALIDAD[acorde.calidad];
+/** Escribe un acorde, raíz y bajo con el mismo signo. */
+export function nombrarAcorde(acorde: Acorde, alteracion: Alteracion): string {
+  const cuerpo = nombrarNota(acorde.raiz, alteracion) + SUFIJO_DE_CALIDAD[acorde.calidad];
   if (acorde.bajo === null) return cuerpo;
-  return `${cuerpo}/${nombrarNota(acorde.bajo, tonalidad)}`;
+  return `${cuerpo}/${nombrarNota(acorde.bajo, alteracion)}`;
 }

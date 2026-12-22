@@ -54,27 +54,27 @@ describe("nombrarAcorde", () => {
 
   it("escribe la calidad en su forma canónica, no en la que se escribió", () => {
     const acorde = parsearAcorde("CMaj7")!;
-    expect(nombrarAcorde(acorde, "C")).toBe("Cmaj7");
+    expect(nombrarAcorde(acorde, "#")).toBe("Cmaj7");
   });
 
   it("escribe el mayor sin sufijo", () => {
-    expect(nombrarAcorde({ raiz: 7, calidad: "mayor", bajo: null }, "C")).toBe("G");
+    expect(nombrarAcorde({ raiz: 7, calidad: "mayor", bajo: null }, "#")).toBe("G");
   });
 
-  it("usa la ortografía de la tonalidad en la que se pinta", () => {
+  it("usa el signo que se le pide", () => {
     const acorde: Acorde = { raiz: 1, calidad: "mayor", bajo: null };
-    expect(nombrarAcorde(acorde, "Eb")).toBe("Db");
-    expect(nombrarAcorde(acorde, "D")).toBe("C#");
+    expect(nombrarAcorde(acorde, "b")).toBe("Db");
+    expect(nombrarAcorde(acorde, "#")).toBe("C#");
   });
 
-  it("escribe también el bajo con la ortografía de la tonalidad", () => {
+  it("escribe también el bajo con el mismo signo", () => {
     const acorde: Acorde = { raiz: 8, calidad: "mayor", bajo: 3 };
-    expect(nombrarAcorde(acorde, "Ab")).toBe("Ab/Eb");
-    expect(nombrarAcorde(acorde, "E")).toBe("G#/D#");
+    expect(nombrarAcorde(acorde, "b")).toBe("Ab/Eb");
+    expect(nombrarAcorde(acorde, "#")).toBe("G#/D#");
   });
 
   it("da la vuelta a parsearAcorde sin pérdida", () => {
-    expect(nombrarAcorde(laMenorSeptima, "C")).toBe("Am7");
-    expect(parsearAcorde(nombrarAcorde(laMenorSeptima, "C"))).toEqual(laMenorSeptima);
+    expect(nombrarAcorde(laMenorSeptima, "#")).toBe("Am7");
+    expect(parsearAcorde(nombrarAcorde(laMenorSeptima, "#"))).toEqual(laMenorSeptima);
   });
 });

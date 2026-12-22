@@ -14,7 +14,7 @@ import type { ModoDeAcordes, Tono } from "@/domain/musica/tipos";
  *
  * 1. Escribir: el acorde va entre corchetes, justo antes de la sílaba, y la
  *    vista previa lo pone encima de la letra mientras se escribe (RN-011).
- * 2. Leer en notas o en grados: los grados (`1`, `5`, `6m`) no dependen del
+ * 2. Leer en notas o en grados: los grados (`1`, `5`, `6`) no dependen del
  *    tono, así que la misma progresión vale para cualquier instrumento (RN-004).
  *
  * Las dos demos son decorativas (`aria-hidden`): el texto de cada bloque dice lo
@@ -289,7 +289,7 @@ export function Funciones() {
         demo={<DemoDeLectura />}
         invertido
       >
-        Los grados (1, 4, 5, 6m) no dependen del tono: la misma progresión sirve
+        Los grados (1, 4, 5, 6) no dependen del tono: la misma progresión sirve
         para guitarra, bajo, voz o teclado. Con un toque vuelves a las notas.
       </Bloque>
     </section>

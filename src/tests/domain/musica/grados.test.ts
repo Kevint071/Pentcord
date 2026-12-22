@@ -13,7 +13,7 @@ function acorde(raiz: ClaseDePitch, calidad: Calidad = "mayor", bajo: ClaseDePit
 describe("acordeAGrado", () => {
   it("numera los siete grados de la escala mayor", () => {
     const enDo = [0, 2, 4, 5, 7, 9, 11] as ClaseDePitch[];
-    expect(enDo.map((raiz) => acordeAGrado(acorde(raiz), DO))).toEqual([
+    expect(enDo.map((raiz) => acordeAGrado(acorde(raiz, "sus4"), DO)[0])).toEqual([
       "1",
       "2",
       "3",
@@ -27,11 +27,11 @@ describe("acordeAGrado", () => {
   it("escribe los cromáticos con bemol", () => {
     const cromaticos = [1, 3, 6, 8, 10] as ClaseDePitch[];
     expect(cromaticos.map((raiz) => acordeAGrado(acorde(raiz), DO))).toEqual([
-      "b2",
-      "b3",
-      "b5",
-      "b6",
-      "b7",
+      "b2M",
+      "b3M",
+      "b5M",
+      "b6M",
+      "b7M",
     ]);
   });
 
@@ -41,23 +41,24 @@ describe("acordeAGrado", () => {
   });
 
   it("pega el sufijo de la calidad detrás del número", () => {
-    expect(acordeAGrado(acorde(9, "menor"), DO)).toBe("6m");
+    expect(acordeAGrado(acorde(9, "mayor"), DO)).toBe("6M");
     expect(acordeAGrado(acorde(7, "septima"), DO)).toBe("57");
     expect(acordeAGrado(acorde(0, "maj7"), DO)).toBe("1maj7");
-    expect(acordeAGrado(acorde(9, "m7"), DO)).toBe("6m7");
+    expect(acordeAGrado(acorde(9, "m7"), DO)).toBe("6-7");
     expect(acordeAGrado(acorde(5, "sus4"), DO)).toBe("4sus4");
     expect(acordeAGrado(acorde(2, "sus2"), DO)).toBe("2sus2");
   });
 
   it("escribe el bajo como grado, también relativo a la tónica", () => {
     expect(acordeAGrado(acorde(0, "mayor", 4), DO)).toBe("1/3");
-    expect(acordeAGrado(acorde(9, "m7", 7), DO)).toBe("6m7/5");
+    expect(acordeAGrado(acorde(9, "m7", 7), DO)).toBe("6-7/5");
   });
 });
 
 describe("gradoAAcorde", () => {
   it("lee los grados que escribe acordeAGrado", () => {
-    expect(gradoAAcorde("6m", DO)).toEqual(acorde(9, "menor"));
+    expect(gradoAAcorde("6", DO)).toEqual(acorde(9, "menor"));
+    expect(gradoAAcorde("6M", DO)).toEqual(acorde(9, "mayor"));
     expect(gradoAAcorde("57", DO)).toEqual(acorde(7, "septima"));
     expect(gradoAAcorde("4sus4", DO)).toEqual(acorde(5, "sus4"));
     expect(gradoAAcorde("b7", DO)).toEqual(acorde(10, "mayor"));
@@ -69,7 +70,12 @@ describe("gradoAAcorde", () => {
     expect(gradoAAcorde("5", SOL)).toEqual(acorde(2));
   });
 
-  it("acepta sostenidos de entrada aunque nunca los escriba", () => {
+  it("acepta también la `m` de siempre", () => {
+    expect(gradoAAcorde("6m", DO)).toEqual(gradoAAcorde("6-", DO));
+    expect(gradoAAcorde("6m7", DO)).toEqual(gradoAAcorde("6-7", DO));
+  });
+
+  it("acepta sostenidos y bemoles de entrada", () => {
     expect(gradoAAcorde("#4", DO)).toEqual(acorde(6));
     expect(gradoAAcorde("#4", DO)).toEqual(gradoAAcorde("b5", DO));
   });

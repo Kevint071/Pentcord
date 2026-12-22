@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   TONOS,
+  alteracionDe,
   claseDePitch,
   claseDeTono,
   distanciaEnSemitonos,
   esTono,
   nombrarNota,
+  nombrarTonalidad,
 } from "@/domain/musica/notas";
 import type { ClaseDePitch, Tono } from "@/domain/musica/tipos";
 
@@ -58,23 +60,39 @@ describe("nombrarNota", () => {
   it.each(TONOS)(
     "escribe las 12 clases de pitch con la ortografía de %s",
     (tonalidad) => {
-      const obtenido = CLASES.map((clase) => nombrarNota(clase, tonalidad));
+      const obtenido = CLASES.map((clase) => nombrarNota(clase, alteracionDe(tonalidad)));
       expect(obtenido).toEqual(ORTOGRAFIA_ESPERADA[tonalidad]);
     },
   );
 
   it("distingue Db de C# según la tonalidad (el error de la maqueta)", () => {
-    expect(nombrarNota(1, "Eb")).toBe("Db");
-    expect(nombrarNota(1, "D")).toBe("C#");
+    expect(nombrarNota(1, alteracionDe("Eb"))).toBe("Db");
+    expect(nombrarNota(1, alteracionDe("D"))).toBe("C#");
   });
 
   it("nunca escribe E#, B#, Fb ni Cb", () => {
     const prohibidas = ["E#", "B#", "Fb", "Cb"];
-    for (const tonalidad of TONOS) {
+    for (const alteracion of ["#", "b"] as const) {
       for (const clase of CLASES) {
-        expect(prohibidas).not.toContain(nombrarNota(clase, tonalidad));
+        expect(prohibidas).not.toContain(nombrarNota(clase, alteracion));
       }
     }
+  });
+});
+
+describe("tonalidades menores", () => {
+  it("llevan la armadura de su relativo mayor", () => {
+    const conBemoles = TONOS.filter((tono) => alteracionDe(tono, true) === "b");
+    expect(conBemoles).toEqual(["C", "D", "F", "G", "Bb"]);
+  });
+
+  it("se nombran con su signo, o con el que se pida", () => {
+    expect(nombrarTonalidad("A", true)).toBe("Am");
+    expect(nombrarTonalidad("Db", true)).toBe("C#m");
+    expect(nombrarTonalidad("Bb", true)).toBe("Bbm");
+    expect(nombrarTonalidad("Bb", true, "#")).toBe("A#m");
+    expect(nombrarTonalidad("Db")).toBe("Db");
+    expect(nombrarTonalidad("Db", false, "#")).toBe("C#");
   });
 });
 

@@ -16,7 +16,7 @@
  * `[E#]` — pero se normalizan a su clase de pitch y salen con el nombre que
  * corresponda a la tonalidad.
  */
-import type { ClaseDePitch, Tono } from "./tipos";
+import type { Alteracion, ClaseDePitch, Tono } from "./tipos";
 
 /** Los 12 tonos del selector, en orden cromático desde C. */
 export const TONOS: readonly Tono[] = [
@@ -113,12 +113,36 @@ export function claseDePitch(nombre: string): ClaseDePitch | null {
     ClaseDePitch;
 }
 
-/** Nombre de una clase de pitch con la ortografía que pide la tonalidad. */
-export function nombrarNota(clase: ClaseDePitch, tonalidad: Tono): string {
-  const nombres = TONALIDADES_CON_BEMOLES.has(tonalidad)
-    ? NOMBRES_CON_BEMOLES
-    : NOMBRES_CON_SOSTENIDOS;
-  return nombres[clase];
+/**
+ * El signo que pide la armadura de una tonalidad. Un tono menor lleva la de su
+ * relativo mayor, tres semitonos más arriba: Dm se escribe como F.
+ */
+export function alteracionDe(tono: Tono, menor = false): Alteracion {
+  const mayor = menor ? TONOS[(TONOS.indexOf(tono) + 3) % 12] : tono;
+  return TONALIDADES_CON_BEMOLES.has(mayor) ? "b" : "#";
+}
+
+/** Nombre de una clase de pitch, con sostenidos o con bemoles. */
+export function nombrarNota(clase: ClaseDePitch, alteracion: Alteracion): string {
+  return (alteracion === "b" ? NOMBRES_CON_BEMOLES : NOMBRES_CON_SOSTENIDOS)[clase];
+}
+
+/**
+ * Cómo se lee una tonalidad: `C`, `Am`, `Bbm`. Los mayores conservan el nombre
+ * del selector salvo que se pida un signo; los menores siguen su armadura
+ * (el relativo de F# es `D#m`, no `Ebm`).
+ */
+export function nombrarTonalidad(
+  tono: Tono,
+  menor = false,
+  alteracion?: Alteracion,
+): string {
+  if (!menor && !alteracion) return tono;
+  const nombre = nombrarNota(
+    claseDeTono(tono),
+    alteracion ?? alteracionDe(tono, menor),
+  );
+  return menor ? `${nombre}m` : nombre;
 }
 
 /**

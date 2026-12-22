@@ -71,9 +71,9 @@ describe("renderizar · modo grados (RN-004)", () => {
         renderizar(documento, { tonoOriginal: "C", tono, modo: "grados" }),
       ).map((s) => s.acorde);
 
-    expect(gradosEn("C")).toEqual(["1", "6m7", "4", "57"]);
-    expect(gradosEn("Eb")).toEqual(["1", "6m7", "4", "57"]);
-    expect(gradosEn("B")).toEqual(["1", "6m7", "4", "57"]);
+    expect(gradosEn("C")).toEqual(["1", "6-7", "4", "57"]);
+    expect(gradosEn("Eb")).toEqual(["1", "6-7", "4", "57"]);
+    expect(gradosEn("B")).toEqual(["1", "6-7", "4", "57"]);
   });
 });
 

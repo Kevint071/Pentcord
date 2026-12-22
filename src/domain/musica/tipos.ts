@@ -27,6 +27,9 @@ export type Tono =
   | "Bb"
   | "B";
 
+/** Con qué signo se escriben las notas y los grados alterados. Nunca se mezclan. */
+export type Alteracion = "#" | "b";
+
 /** Notas reales o grados tipo Nashville, siempre relativos al tono en pantalla. */
 export type ModoDeAcordes = "notas" | "grados";
 
