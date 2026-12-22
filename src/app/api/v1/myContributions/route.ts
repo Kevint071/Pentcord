@@ -1,29 +1,19 @@
 import { NextResponse } from "next/server";
+import { toErrorResponse } from "@/lib/errors";
+import { exigirUsuario } from "@/lib/permisos";
 import { prisma } from "@/lib/prisma";
-import { getUserFromToken } from "@/lib/getUserFromToken";
 
 export async function GET(request: Request) {
   try {
-    const { userId, error } = await getUserFromToken(request);
-
-    if (error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: error.status },
-      );
-    }
-    const canciones = await prisma.version.findMany({
-      where: {
-        autorId: userId,
-        eliminadoEn: null,
-      },
+    const { userId } = await exigirUsuario(request);
+    const versiones = await prisma.version.findMany({
+      where: { autorId: userId, eliminadoEn: null },
+      include: { cancion: { select: { titulo: true, artista: true } } },
+      orderBy: { id: "desc" },
     });
 
-    return NextResponse.json(canciones);
+    return NextResponse.json(versiones);
   } catch (error) {
-    return NextResponse.json(
-      { error: "Error interno del servidor" },
-      { status: 500 },
-    );
+    return toErrorResponse(error);
   }
 }

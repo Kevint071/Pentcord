@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { Aviso } from "./Aviso";
 import { Boton } from "./Boton";
 
 /**
  * Modal de confirmación explícita, para las acciones destructivas de E.4
- * (solicitar eliminación de una versión propia, eliminar la cuenta).
+ * (eliminar una versión propia, eliminar la cuenta) y el rechazo de un aporte.
  *
  * Sin librería de diálogo: overlay + `role="dialog"`, cierre con Escape o con
  * clic fuera, y el foco se mueve al panel al abrir para que el teclado no se
@@ -18,6 +19,7 @@ export function Confirmacion({
   textoConfirmar,
   peligro = false,
   confirmando = false,
+  error = null,
   onConfirmar,
   onCancelar,
 }: {
@@ -27,15 +29,19 @@ export function Confirmacion({
   textoConfirmar: string;
   peligro?: boolean;
   confirmando?: boolean;
+  /** Por qué falló la acción. Va aquí dentro: detrás del modal no se vería. */
+  error?: string | null;
   onConfirmar: () => void;
   onCancelar: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!abierta) return;
-    panelRef.current?.focus();
+    if (abierta) panelRef.current?.focus();
+  }, [abierta]);
 
+  useEffect(() => {
+    if (!abierta) return;
     function alTeclado(evento: KeyboardEvent) {
       if (evento.key === "Escape") onCancelar();
     }
@@ -65,6 +71,11 @@ export function Confirmacion({
         <div className="mt-2 text-sm leading-relaxed text-tinta-suave">
           {descripcion}
         </div>
+        {error ? (
+          <div className="mt-3">
+            <Aviso tono="alerta">{error}</Aviso>
+          </div>
+        ) : null}
         <div className="mt-5 flex justify-end gap-2">
           <Boton
             type="button"

@@ -19,6 +19,7 @@ const PRESENTACION: Record<Estado, { texto: string; clases: string }> = {
     texto: "Rechazada",
     clases: "border-alerta/40 bg-alerta-suave text-alerta",
   },
+  // No es un estado guardado: marca las versiones con `eliminacionSolicitadaEn`.
   pendienteEliminacion: {
     texto: "Eliminación solicitada",
     clases: "border-alerta/40 text-alerta",

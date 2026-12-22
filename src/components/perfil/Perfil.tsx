@@ -3,7 +3,10 @@
 import { useEffect, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import type { Estado } from "@/generated/prisma/enums";
-import { mensajeDeError, pedirApi } from "@/lib/api/cliente";
+import { nombrarTonalidad } from "@/domain/musica";
+import type { Tono } from "@/domain/musica";
+import { mensajeDeError } from "@/lib/api/cliente";
+import { LIMITE_FOTO, TIPOS_DE_FOTO } from "@/lib/foto";
 import { useSesion } from "@/lib/sesion/SesionProvider";
 import { Avatar } from "@/components/perfil/Avatar";
 import { EtiquetaDeEstado } from "@/components/ui/EtiquetaDeEstado";
@@ -12,19 +15,16 @@ import { Aviso } from "@/components/ui/Aviso";
 import { BotonEnlace } from "@/components/ui/Boton";
 import { Confirmacion } from "@/components/ui/Confirmacion";
 
-const LIMITE_FOTO = 10 * 1024 * 1024;
-
-type Contribucion = {
+type Aporte = {
   id: number;
-  cancionId: number;
-  tonoOriginal: string;
+  tonoOriginal: Tono;
+  menor: boolean;
+  nota: string | null;
   estado: Estado;
-  creadoEn: string;
+  motivoRechazo: string | null;
+  eliminacionSolicitadaEn: string | null;
+  cancion: { titulo: string; artista: string };
 };
-
-type CancionResumen = { id: number; titulo: string; artista: string };
-
-const ESTADOS_ELIMINABLES: Estado[] = ["pendiente", "verificada", "rechazada"];
 
 /**
  * E.4 · Perfil (HU-12, HU-13, HU-14).
@@ -68,19 +68,13 @@ export function Perfil() {
         </div>
       </dl>
 
-      <MisAportes />
-
       {esAdministrador ? (
-        <section className="mt-6 rounded-xl border border-acorde-borde bg-acorde-suave px-4 py-4">
-          <p className="text-sm leading-relaxed text-tinta">
-            Tienes rol de administrador. Las versiones pendientes ya se pueden
-            listar y su contenido ya se puede leer sin bloqueos de visibilidad
-            (RN-015), pero el panel para aprobar o rechazar (E.5) sigue
-            pendiente: mostrar la versión &ldquo;renderizada&rdquo; en vez del
-            ChordPro crudo depende del Bloque A, que todavía no existe.
-          </p>
-        </section>
+        <div className="mt-6">
+          <BotonEnlace href="/revision">Revisar aportes pendientes</BotonEnlace>
+        </div>
       ) : null}
+
+      <MisAportes />
     </div>
   );
 }
@@ -108,8 +102,8 @@ function FotoDePerfil({
 
     setError(null);
 
-    if (!archivo.type.startsWith("image/")) {
-      setError("Ese archivo no es una imagen.");
+    if (!TIPOS_DE_FOTO.includes(archivo.type)) {
+      setError("La foto debe ser JPG, PNG o WebP.");
       return;
     }
     if (archivo.size > LIMITE_FOTO) {
@@ -138,13 +132,13 @@ function FotoDePerfil({
           {subiendo ? "Subiendo…" : "Cambiar foto"}
           <input
             type="file"
-            accept="image/*"
+            accept={TIPOS_DE_FOTO.join(",")}
             className="hidden"
             onChange={manejarArchivo}
             disabled={subiendo}
           />
         </label>
-        <p className="mt-1.5 text-xs text-tinta-tenue">JPG o PNG, hasta 10 MB.</p>
+        <p className="mt-1.5 text-xs text-tinta-tenue">JPG, PNG o WebP, hasta 10 MB.</p>
         {error ? <p className="mt-1 text-xs text-alerta">{error}</p> : null}
       </div>
     </div>
@@ -152,41 +146,19 @@ function FotoDePerfil({
 }
 
 function MisAportes() {
-  const { usarApi } = useSesion();
-  const [contribuciones, setContribuciones] = useState<Contribucion[] | null>(
-    null,
-  );
-  const [canciones, setCanciones] = useState<Map<number, CancionResumen>>(
-    new Map(),
-  );
+  const { usarApi, esAdministrador } = useSesion();
+  const [aportes,setAportes] = useState<Aporte[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [objetivo, setObjetivo] = useState<Contribucion | null>(null);
+  const [objetivo, setObjetivo] = useState<Aporte | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [errorAlEliminar, setErrorAlEliminar] = useState<string | null>(null);
 
   useEffect(() => {
     let vigente = true;
 
-    usarApi<Contribucion[]>("/myContributions")
-      .then(async (datos) => {
-        if (!vigente) return;
-        setContribuciones(datos);
-
-        const idsUnicos = [...new Set(datos.map((c) => c.cancionId))];
-        const resueltas = await Promise.all(
-          idsUnicos.map((id) =>
-            pedirApi<{ data: CancionResumen }>(`/canciones/${id}`)
-              .then((r) => r.data)
-              .catch(() => null),
-          ),
-        );
-        if (!vigente) return;
-        setCanciones(
-          new Map(
-            resueltas
-              .filter((c): c is CancionResumen => c !== null)
-              .map((c) => [c.id, c]),
-          ),
-        );
+    usarApi<Aporte[]>("/myContributions")
+      .then((datos) => {
+        if (vigente) setAportes(datos);
       })
       .catch((causa) => {
         if (vigente) setError(mensajeDeError(causa));
@@ -197,19 +169,30 @@ function MisAportes() {
     };
   }, [usarApi]);
 
-  async function solicitarEliminacion() {
+  function pedirConfirmacion(aporte: Aporte | null) {
+    setObjetivo(aporte);
+    setErrorAlEliminar(null);
+  }
+
+  async function eliminar() {
     if (!objetivo) return;
     setEnviando(true);
+    setErrorAlEliminar(null);
     try {
-      await usarApi(`/versiones/${objetivo.id}`, { method: "PATCH" });
-      setContribuciones((actual) =>
-        (actual ?? []).map((c) =>
-          c.id === objetivo.id ? { ...c, estado: "pendienteEliminacion" } : c,
-        ),
+      await usarApi(`/versiones/${objetivo.id}`, { method: "DELETE" });
+      // El administrador la elimina; a los demás solo se les anota la solicitud.
+      setAportes((actual) =>
+        esAdministrador
+          ? (actual ?? []).filter((aporte) => aporte.id !== objetivo.id)
+          : (actual ?? []).map((aporte) =>
+              aporte.id === objetivo.id
+                ? { ...aporte, eliminacionSolicitadaEn: new Date().toISOString() }
+                : aporte,
+            ),
       );
       setObjetivo(null);
     } catch (causa) {
-      setError(mensajeDeError(causa));
+      setErrorAlEliminar(mensajeDeError(causa));
     } finally {
       setEnviando(false);
     }
@@ -217,17 +200,19 @@ function MisAportes() {
 
   return (
     <section className="mt-8 border-t border-pauta pt-6">
+      <h2 className="rotulo text-xl text-tinta">Mis aportes</h2>
+
       {error ? (
         <div className="mt-3">
           <Aviso tono="alerta">{error}</Aviso>
         </div>
       ) : null}
 
-      {!error && contribuciones === null ? (
+      {!error && aportes === null ? (
         <p className="mt-4 text-sm text-tinta-suave">Cargando…</p>
       ) : null}
 
-      {contribuciones && contribuciones.length === 0 ? (
+      {aportes && aportes.length === 0 ? (
         <div className="mt-4">
           <EstadoVacio
             titulo="Todavía no has aportado nada"
@@ -237,62 +222,87 @@ function MisAportes() {
         </div>
       ) : null}
 
-      {contribuciones && contribuciones.length > 0 ? (
+      {aportes && aportes.length > 0 ? (
         <ul className="mt-4 grid gap-2">
-          {contribuciones.map((c) => {
-            const cancion = canciones.get(c.cancionId);
-            const puedeEliminarse = ESTADOS_ELIMINABLES.includes(c.estado);
-            return (
-              <li
-                key={c.id}
-                className="flex flex-wrap items-center gap-3 rounded-xl border border-pauta bg-hoja px-4 py-3.5"
+          {aportes.map((aporte) => (
+            <li
+              key={aporte.id}
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-pauta bg-hoja px-4 py-3.5"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-acorde-borde bg-acorde-suave">
+                <span className="rotulo text-base text-acorde">
+                  {nombrarTonalidad(aporte.tonoOriginal, aporte.menor)}
+                </span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-tinta">
+                  {aporte.cancion.titulo}
+                </span>
+                <span className="block truncate font-mono text-[0.8125rem] text-tinta-suave">
+                  {aporte.cancion.artista}
+                  {aporte.nota ? ` · ${aporte.nota}` : null}
+                </span>
+              </span>
+              <EtiquetaDeEstado estado={aporte.estado} />
+              <Link
+                href={`/versiones/${aporte.id}`}
+                className="rounded-full px-3 py-1.5 text-sm font-medium text-tinta-suave transition-colors hover:bg-hoja-alta hover:text-tinta"
               >
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-acorde-borde bg-acorde-suave">
-                  <span className="rotulo text-base text-acorde">
-                    {c.tonoOriginal}
-                  </span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-tinta">
-                    {cancion?.titulo ?? `Canción #${c.cancionId}`}
-                  </span>
-                  <span className="block truncate font-mono text-[0.8125rem] text-tinta-suave">
-                    {cancion?.artista ?? "—"}
-                  </span>
-                </span>
-                <EtiquetaDeEstado estado={c.estado} />
-                <Link
-                  href={`/versiones/${c.id}`}
-                  className="rounded-full px-3 py-1.5 text-sm font-medium text-tinta-suave transition-colors hover:bg-hoja-alta hover:text-tinta"
+                Ver
+              </Link>
+              {aporte.eliminacionSolicitadaEn ? (
+                <EtiquetaDeEstado estado="pendienteEliminacion" />
+              ) : null}
+              {esAdministrador || !aporte.eliminacionSolicitadaEn ? (
+                <button
+                  type="button"
+                  onClick={() => pedirConfirmacion(aporte)}
+                  className="rounded-full px-3 py-1.5 font-mono text-[0.75rem] text-tinta-tenue transition-colors hover:bg-alerta-suave hover:text-alerta"
                 >
-                  Ver
-                </Link>
-                {puedeEliminarse ? (
-                  <button
-                    type="button"
-                    onClick={() => setObjetivo(c)}
-                    className="rounded-full px-3 py-1.5 font-mono text-[0.75rem] text-tinta-tenue transition-colors hover:bg-alerta-suave hover:text-alerta"
+                  {esAdministrador ? "eliminar" : "pedir eliminación"}
+                </button>
+              ) : null}
+
+              {aporte.estado === "rechazada" ? (
+                <div className="flex basis-full flex-wrap items-center justify-between gap-3 border-t border-pauta pt-3">
+                  <p className="min-w-0 flex-1 text-sm leading-relaxed whitespace-pre-line text-tinta-suave">
+                    {aporte.motivoRechazo
+                      ? `Motivo: ${aporte.motivoRechazo}`
+                      : "Quien la revisó no dejó un motivo."}
+                  </p>
+                  <BotonEnlace
+                    href={`/aportar?corregir=${aporte.id}`}
+                    variante="secundario"
+                    tamano="compacto"
                   >
-                    solicitar eliminación
-                  </button>
-                ) : null}
-              </li>
-            );
-          })}
+                    Corregir y reenviar
+                  </BotonEnlace>
+                </div>
+              ) : null}
+            </li>
+          ))}
         </ul>
       ) : null}
 
       <Confirmacion
         abierta={objetivo !== null}
-        titulo="¿Solicitar la eliminación de esta versión?"
-        descripcion="Un administrador tiene que confirmarla. Mientras tanto, la versión sigue visible tal y como está."
-        textoConfirmar="Solicitar eliminación"
+        titulo={
+          esAdministrador
+            ? "¿Eliminar esta versión?"
+            : "¿Pedir que se elimine esta versión?"
+        }
+        descripcion={
+          esAdministrador
+            ? "Desaparece del catálogo, de tus aportes y de los favoritos de quien la hubiera guardado. No se puede deshacer."
+            : "Lo decide un administrador; mientras tanto sigue como está. Si la elimina, no se puede deshacer."
+        }
+        textoConfirmar={esAdministrador ? "Eliminar" : "Pedir"}
         peligro
         confirmando={enviando}
-        onConfirmar={() => void solicitarEliminacion()}
-        onCancelar={() => setObjetivo(null)}
+        error={errorAlEliminar}
+        onConfirmar={() => void eliminar()}
+        onCancelar={() => pedirConfirmacion(null)}
       />
     </section>
   );
 }
-

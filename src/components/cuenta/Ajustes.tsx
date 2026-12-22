@@ -180,11 +180,6 @@ function EliminarCuenta({ onEliminar }: { onEliminar: () => Promise<unknown> }) 
       <Boton variante="peligro" onClick={() => setAbierta(true)}>
         Eliminar cuenta
       </Boton>
-      {error ? (
-        <div className="mt-2 w-full">
-          <Aviso tono="alerta">{error}</Aviso>
-        </div>
-      ) : null}
       <Confirmacion
         abierta={abierta}
         titulo="¿Eliminar tu cuenta?"
@@ -198,6 +193,7 @@ function EliminarCuenta({ onEliminar }: { onEliminar: () => Promise<unknown> }) 
         textoConfirmar="Eliminar cuenta"
         peligro
         confirmando={enviando}
+        error={error}
         onConfirmar={() => void confirmar()}
         onCancelar={() => setAbierta(false)}
       />

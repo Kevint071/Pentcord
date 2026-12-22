@@ -1,38 +1,36 @@
 import { NextResponse } from "next/server";
+import { toErrorResponse } from "@/lib/errors";
+import { exigirAdministrador } from "@/lib/permisos";
 import { prisma } from "@/lib/prisma";
-import { getUserFromToken } from "@/lib/getUserFromToken";
 
 export async function GET(request: Request) {
   try {
-    const { userId, userdb, error } = await getUserFromToken(request);
-
-    if (error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: error.status },
-      );
-    }
-
-    if (userdb.rol !== "administrador") {
-      return NextResponse.json(
-        { error: "No tienes permisos para realizar esta acción" },
-        { status: 403 },
-      );
-    }
+    await exigirAdministrador(request);
 
     const versiones = await prisma.version.findMany({
+      // Aportes por revisar y eliminaciones solicitadas (RN-019).
       where: {
-        estado: "pendiente",
         eliminadoEn: null,
+        OR: [{ estado: "pendiente" }, { eliminacionSolicitadaEn: { not: null } }],
       },
       select: {
         id: true,
-        autorId: true,
+        estado: true,
+        eliminacionSolicitadaEn: true,
+        tonoOriginal: true,
+        menor: true,
+        nota: true,
+        creadoEn: true,
+        autor: { select: { username: true } },
+        cancion: { select: { titulo: true, artista: true } },
       },
+      orderBy: { id: "asc" },
+      // shortcut: solo las 100 más antiguas, paginar si la cola crece más.
+      take: 100,
     });
 
     return NextResponse.json(versiones);
   } catch (error) {
-    return NextResponse.json(error);
+    return toErrorResponse(error);
   }
 }
