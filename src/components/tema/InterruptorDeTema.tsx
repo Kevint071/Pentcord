@@ -15,7 +15,7 @@ function suscribirse(alCambiar: () => void) {
   };
 }
 
-/** `boton`: el círculo de siempre (fila de Preferencias). `pestana`: prendida
+/** `boton`: el círculo de siempre (fila de Ajustes). `pestana`: prendida
  * al canto derecho de la pantalla, como una cejilla en el mástil. La usa el
  * layout raíz, fija y fuera del `<header>`. */
 type Variante = "boton" | "pestana";

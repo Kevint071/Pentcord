@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { useSesion } from "@/lib/sesion/SesionProvider";
+import { InterruptorDeTema } from "@/components/tema/InterruptorDeTema";
+import { MINIMO_DE_CONTRASENA } from "@/lib/validacion";
 import { CampoDeTexto } from "@/components/ui/Campo";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/Boton";
@@ -16,8 +18,8 @@ type UsarApi = <T>(ruta: string, opciones?: OpcionesDePeticion) => Promise<T>;
 
 /**
  * E · Ajustes (2026-09-05). Reúne lo que antes vivía en la sección "cuenta"
- * de Perfil (cerrar sesión, eliminar cuenta) más el cambio de contraseña,
- * nuevo en este cambio.
+ * de Perfil (cerrar sesión, eliminar cuenta), el tema y el cambio de
+ * contraseña.
  */
 export function Ajustes() {
   const { usuario, cerrarSesion, usarApi } = useSesion();
@@ -29,6 +31,17 @@ export function Ajustes() {
       <h1 className="rotulo text-[clamp(2rem,8vw,3.25rem)] text-tinta">
         Ajustes
       </h1>
+
+      <section className="mt-6 flex items-center justify-between gap-4 border-t border-pauta pt-6">
+        <div>
+          <h2 className="font-medium text-tinta">Tema</h2>
+          <p className="mt-0.5 text-sm text-tinta-suave">
+            Se guarda en tu cuenta y te sigue a cualquier navegador donde
+            inicies sesión.
+          </p>
+        </div>
+        <InterruptorDeTema />
+      </section>
 
       <section className="mt-6 border-t border-pauta pt-6">
         {usuario.metodoAutenticacion === "google" ? (
@@ -73,8 +86,8 @@ function FormularioDeContrasena({ usarApi }: { usarApi: UsarApi }) {
   function validar(): boolean {
     const errores: Record<string, string> = {};
     if (!passwordActual) errores.passwordActual = "Escribe tu contraseña actual.";
-    if (passwordNueva.length < 8) {
-      errores.passwordNueva = "La contraseña nueva debe tener al menos 8 caracteres.";
+    if (passwordNueva.length < MINIMO_DE_CONTRASENA) {
+      errores.passwordNueva = `La contraseña nueva debe tener al menos ${MINIMO_DE_CONTRASENA} caracteres.`;
     }
     if (passwordConfirmar !== passwordNueva) {
       errores.passwordConfirmar = "Las contraseñas nuevas no coinciden.";

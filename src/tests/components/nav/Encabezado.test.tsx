@@ -26,7 +26,7 @@ window.matchMedia ??= ((query: string) => ({
   dispatchEvent: () => false,
 })) as unknown as typeof window.matchMedia;
 
-test("sin sesión, el encabezado ofrece iniciar sesión y registrarse en vez del riel", () => {
+test("sin sesión, el encabezado ofrece entrar, registrarse y el catálogo, pero no aportar", () => {
   usarSesion.mockReturnValue({ estado: "anonimo" });
   render(<Encabezado />);
 
@@ -34,7 +34,8 @@ test("sin sesión, el encabezado ofrece iniciar sesión y registrarse en vez del
     screen.getByRole("link", { name: "Iniciar sesión" }),
   ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Registrarse" })).toBeInTheDocument();
-  expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Buscar" })).toHaveAttribute("href", "/buscar");
+  expect(screen.queryByRole("link", { name: "Aportar" })).not.toBeInTheDocument();
 });
 
 test("con sesión, el encabezado muestra el riel de Buscar y Aportar", () => {

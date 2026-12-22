@@ -1,6 +1,5 @@
 /**
- * Núcleo de tema, compartido entre el interruptor del encabezado y
- * Preferencias (2026-09-05). El tema real no vive en React: vive en el
+ * Núcleo de tema, compartido por los dos interruptores (la pestaña y Ajustes). El tema real no vive en React: vive en el
  * atributo `data-theme` del documento (lo pone el guion previo al pintado) y
  * en la preferencia del sistema.
  */

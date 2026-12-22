@@ -1,13 +1,6 @@
-import type { Metadata } from "next";
-import { ExigeSesion } from "@/components/ui/ExigeSesion";
-import { Preferencias } from "@/components/preferencias/Preferencias";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Preferencias" };
-
+/** Preferencias se unió a Ajustes; los enlaces antiguos siguen valiendo. */
 export default function Page() {
-  return (
-    <ExigeSesion>
-      <Preferencias />
-    </ExigeSesion>
-  );
+  redirect("/cuenta");
 }

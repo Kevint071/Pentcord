@@ -1,7 +1,6 @@
 /**
  * Iconos de navegación: los cuatro de siempre (Buscar/Favoritos/Aportar/
- * Perfil, C.2) más los dos nuevos del menú de perfil (Ajustes, Preferencias,
- * 2026-09-05). Centralizados aquí para que `destinos.tsx` y `MenuDePerfil.tsx`
+ * Perfil, C.2) más los del menú de perfil (Ajustes, Salir). Centralizados aquí para que `destinos.tsx` y `MenuDePerfil.tsx`
  * compartan el mismo trazo.
  */
 
@@ -62,12 +61,10 @@ export function IconoAjustes({ className }: { className?: string }) {
   );
 }
 
-export function IconoPreferencias({ className }: { className?: string }) {
+export function IconoSalir({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" {...trazo} />
-      <circle cx="13" cy="7" r="2.1" fill="currentColor" stroke="none" />
-      <circle cx="7" cy="17" r="2.1" fill="currentColor" stroke="none" />
+      <path d="M14 4H6v16h8M10.5 12H20M16.5 8.5 20 12l-3.5 3.5" {...trazo} />
     </svg>
   );
 }

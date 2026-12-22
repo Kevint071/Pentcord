@@ -45,9 +45,8 @@ export function ExigeSesion({ children }: { children: React.ReactNode }) {
       return (
         <div className="px-4 py-10">
           <Aviso tono="alerta">
-            Esta pantalla necesita <code className="font-mono">GET /auth/me</code>{" "}
-            para saber quién eres, y esa llamada no está respondiendo como se
-            espera ahora mismo.
+            No pudimos comprobar tu sesión. Revisa tu conexión y vuelve a cargar
+            la página.
           </Aviso>
         </div>
       );

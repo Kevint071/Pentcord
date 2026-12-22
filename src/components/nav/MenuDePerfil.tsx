@@ -9,7 +9,7 @@ import {
   IconoAjustes,
   IconoFavoritos,
   IconoPerfil,
-  IconoPreferencias,
+  IconoSalir,
 } from "./iconos";
 
 const ITEMS = [
@@ -17,19 +17,17 @@ const ITEMS = [
   { href: "/perfil", etiqueta: "Perfil", icono: IconoPerfil },
 ] as const;
 
-const ITEMS_CUENTA = [
-  { href: "/cuenta", etiqueta: "Ajustes", icono: IconoAjustes },
-  { href: "/preferencias", etiqueta: "Preferencias", icono: IconoPreferencias },
-] as const;
+const CLASES_DE_ITEM =
+  "flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-tinta transition-colors hover:bg-hoja";
 
 /**
  * D · Menú de perfil (2026-09-05). Sustituye al ítem "Perfil" del riel: un
- * avatar que abre Favoritos/Perfil/Ajustes/Preferencias. Solo se monta con
+ * avatar que abre Favoritos/Perfil/Ajustes y cierra la sesión. Solo se monta con
  * sesión (`Encabezado` lo condiciona), pero además se protege sola por si se
  * usa en otro lado.
  */
 export function MenuDePerfil() {
-  const { usuario } = useSesion();
+  const { usuario, cerrarSesion } = useSesion();
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
   const contenedorRef = useRef<HTMLDivElement>(null);
@@ -63,11 +61,12 @@ export function MenuDePerfil() {
     return () => document.removeEventListener("keydown", alEscape);
   }, [abierto]);
 
-  useEffect(() => {
+  // Al navegar se cierra. Durante el render, como en `SesionProvider`.
+  const [rutaAnterior, setRutaAnterior] = useState(ruta);
+  if (ruta !== rutaAnterior) {
+    setRutaAnterior(ruta);
     setAbierto(false);
-    // Se quiere disparar solo cuando cambia la ruta, no en cada render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ruta]);
+  }
 
   if (!usuario) return null;
 
@@ -112,24 +111,26 @@ export function MenuDePerfil() {
               ref={indice === 0 ? primerItemRef : undefined}
               href={href}
               role="menuitem"
-              className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-tinta transition-colors hover:bg-hoja"
+              className={CLASES_DE_ITEM}
             >
               <Icono className="size-4.5 text-tinta-suave" />
               {etiqueta}
             </Link>
           ))}
           <div className="my-1.5 border-t border-pauta" />
-          {ITEMS_CUENTA.map(({ href, etiqueta, icono: Icono }) => (
-            <Link
-              key={href}
-              href={href}
-              role="menuitem"
-              className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-tinta transition-colors hover:bg-hoja"
-            >
-              <Icono className="size-4.5 text-tinta-suave" />
-              {etiqueta}
-            </Link>
-          ))}
+          <Link href="/cuenta" role="menuitem" className={CLASES_DE_ITEM}>
+            <IconoAjustes className="size-4.5 text-tinta-suave" />
+            Ajustes
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => void cerrarSesion()}
+            className={CLASES_DE_ITEM}
+          >
+            <IconoSalir className="size-4.5 text-tinta-suave" />
+            Cerrar sesión
+          </button>
         </div>
       ) : null}
     </div>

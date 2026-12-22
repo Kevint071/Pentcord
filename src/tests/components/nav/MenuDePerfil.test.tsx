@@ -9,12 +9,14 @@ vi.mock("next/navigation", () => ({
 }));
 
 const usarSesion = vi.hoisted(() => vi.fn());
+const cerrarSesion = vi.fn();
 vi.mock("@/lib/sesion/SesionProvider", () => ({ useSesion: usarSesion }));
 
 beforeEach(() => {
   ruta = "/";
   usarSesion.mockReturnValue({
     usuario: { id: 3, username: "ana", fotoPerfilUrl: null },
+    cerrarSesion,
   });
 });
 
@@ -34,7 +36,7 @@ describe("MenuDePerfil", () => {
     expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 
-  test("los cuatro ítems apuntan a las rutas correctas", async () => {
+  test("los ítems apuntan a las rutas correctas y se puede cerrar la sesión", async () => {
     const user = userEvent.setup();
     render(<MenuDePerfil />);
     await user.click(screen.getByRole("button", { name: "Menú de perfil" }));
@@ -51,10 +53,9 @@ describe("MenuDePerfil", () => {
       "href",
       "/cuenta",
     );
-    expect(screen.getByRole("menuitem", { name: "Preferencias" })).toHaveAttribute(
-      "href",
-      "/preferencias",
-    );
+
+    await user.click(screen.getByRole("menuitem", { name: "Cerrar sesión" }));
+    expect(cerrarSesion).toHaveBeenCalledOnce();
   });
 
   test("cierra al hacer click fuera", async () => {

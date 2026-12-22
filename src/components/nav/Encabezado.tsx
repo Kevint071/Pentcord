@@ -24,9 +24,8 @@ import { rutaDeLogin } from "@/lib/api/cliente";
  * barra inferior, ahora bajo la etiqueta).
  *
  * Qué se enseña depende de la sesión: con cuenta, el riel de Buscar/Aportar
- * más el menú de avatar (Favoritos/Perfil/Ajustes/Preferencias); sin ella,
- * "Iniciar sesión" y "Registrarse" **en los dos anchos** — Aportar es el único
- * destino del riel que exige cuenta, y de todas formas llevaba al login.
+ * más el menú de avatar; sin ella, solo Buscar (el catálogo es público) más
+ * "Iniciar sesión" y "Registrarse" **en los dos anchos**.
  * Mientras se confirma la sesión no se enseña ninguno de los dos, para no
  * prometer un estado que puede no ser cierto un instante después.
  *
@@ -42,6 +41,11 @@ export function Encabezado() {
   // En `/buscar` ya está el campo grande: repetirlo aquí sería dos buscadores
   // a la vez en la misma pantalla.
   const conBuscador = ruta !== "/buscar";
+  const destinos = DESTINOS.filter(
+    (destino) =>
+      estado === "autenticado" ||
+      (estado === "anonimo" && !destino.exigeSesion),
+  );
 
   // Lo que se pega debajo (la consola del visor) necesita saber cuánto mide:
   // en móvil cambia con la sesión y al desplegar el buscador.
@@ -80,13 +84,13 @@ export function Encabezado() {
           />
         ) : null}
 
-        {estado === "autenticado" ? (
+        {destinos.length > 0 ? (
           <nav
             aria-label="Secciones principales"
             className="order-last -mx-4 basis-full grow border-t border-pauta px-4 sm:-mx-6 sm:px-6 md:order-0 md:mx-0 md:ml-auto md:basis-auto md:grow-0 md:border-t-0 md:px-0"
           >
             <ul className="flex md:gap-1">
-              {DESTINOS.map((destino) => {
+              {destinos.map((destino) => {
                 const activo = esDestinoActivo(destino.href, ruta);
                 return (
                   <li key={destino.href} className="flex-1 md:flex-none">
@@ -109,7 +113,7 @@ export function Encabezado() {
         ) : null}
 
         <div
-          className={`flex h-14 items-center gap-2 sm:gap-3 ${estado === "autenticado" ? "ml-auto md:ml-0" : "ml-auto"
+          className={`flex h-14 items-center gap-2 sm:gap-3 ${destinos.length > 0 ? "ml-auto md:ml-0" : "ml-auto"
             }`}
         >
           {conBuscador ? (

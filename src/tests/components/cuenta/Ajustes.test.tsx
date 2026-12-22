@@ -8,6 +8,14 @@ const usarApi = vi.fn();
 const usarSesion = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/sesion/SesionProvider", () => ({ useSesion: usarSesion }));
 
+// jsdom no implementa matchMedia, y el interruptor de tema lo necesita.
+window.matchMedia ??= ((query: string) => ({
+  matches: false,
+  media: query,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+})) as unknown as typeof window.matchMedia;
+
 function usuarioLocal() {
   return {
     id: 1,
@@ -36,6 +44,12 @@ describe("Ajustes", () => {
 
     expect(screen.getByLabelText("Contraseña actual")).toBeInTheDocument();
     expect(screen.getByLabelText("Contraseña nueva")).toBeInTheDocument();
+  });
+
+  test("incluye el interruptor de tema", () => {
+    render(<Ajustes />);
+
+    expect(screen.getByRole("button", { name: /cambiar a modo/i })).toBeInTheDocument();
   });
 
   test("cuenta de Google: oculta el formulario y explica por qué", () => {
