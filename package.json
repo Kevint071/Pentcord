@@ -2,6 +2,7 @@
   "name": "pentcord",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.21.0",
   "scripts": {
     "dev:zscaler": "set NODE_EXTRA_CA_CERTS=./zscaler-root.pem&& next dev",
     "dev": "next dev",
@@ -36,6 +37,7 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.1.0",
     "babel-plugin-react-compiler": "1.0.0",
+    "dotenv": "^18.0.10",
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
     "jsdom": "^30.0.1",
