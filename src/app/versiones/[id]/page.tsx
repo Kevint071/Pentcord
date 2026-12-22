@@ -1,11 +1,12 @@
-import type { Metadata } from "next";
 import { Visor } from "@/components/visor/Visor";
+import { metadatosDeCancion } from "@/lib/metadatosDeCancion";
 
-export const metadata: Metadata = {
-  title: "Versión",
-};
+export async function generateMetadata(props: PageProps<"/versiones/[id]">) {
+  return metadatosDeCancion((await props.params).id, "id", "Versión");
+}
 
 export default async function Page(props: PageProps<"/versiones/[id]">) {
   const { id } = await props.params;
-  return <Visor versionId={id} />;
+  // `key`: cada versión empieza con su propio tono y sin el modo para tocar.
+  return <Visor key={id} versionId={id} />;
 }

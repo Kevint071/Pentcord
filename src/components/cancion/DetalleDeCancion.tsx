@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Estado } from "@/generated/prisma/enums";
+import { nombrarTonalidad } from "@/domain/musica";
+import type { Tono } from "@/domain/musica";
 import { ErrorDeApi, mensajeDeError, pedirApi } from "@/lib/api/cliente";
 import { useSesion } from "@/lib/sesion/SesionProvider";
+import { EnlaceABuscar } from "@/components/buscador/EnlaceABuscar";
 import { EtiquetaDeEstado } from "@/components/ui/EtiquetaDeEstado";
 import { EstadoVacio } from "@/components/ui/EstadoVacio";
 import { Aviso } from "@/components/ui/Aviso";
@@ -24,7 +27,11 @@ import { BotonEnlace } from "@/components/ui/Boton";
 type Version = {
   id: number;
   autorId: number;
-  tonoOriginal: string;
+  /** `null` si quien la aportó eliminó su cuenta. */
+  autor: string | null;
+  nota: string | null;
+  tonoOriginal: Tono;
+  menor: boolean;
   estado: Estado;
   creadoEn: string;
 };
@@ -104,12 +111,7 @@ export function DetalleDeCancion({ id }: { id: string }) {
 
   return (
     <Contenedor>
-      <Link
-        href="/buscar"
-        className="inline-flex items-center gap-1.5 text-sm text-tinta-suave transition-colors hover:text-tinta"
-      >
-        <span aria-hidden="true">←</span> Buscar
-      </Link>
+      <EnlaceABuscar />
 
       <header className="mt-4 border-b border-pauta pb-6">
         <h1 className="rotulo text-[clamp(2rem,8vw,3.25rem)] text-tinta">
@@ -150,13 +152,14 @@ export function DetalleDeCancion({ id }: { id: string }) {
                       {/* Lo primero que pregunta un músico: en qué tono está. */}
                       <span className="grid size-12 shrink-0 place-items-center rounded-lg border border-acorde-borde bg-acorde-suave">
                         <span className="rotulo text-xl text-acorde">
-                          {version.tonoOriginal}
+                          {nombrarTonalidad(version.tonoOriginal, version.menor)}
                         </span>
                       </span>
 
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium text-tinta">
                           Versión {indice + 1}
+                          {version.nota ? ` · ${version.nota}` : null}
                           {esMia ? (
                             <span className="ml-2 font-mono text-[0.6875rem] font-normal tracking-wide text-tinta-tenue">
                               tuya
@@ -165,6 +168,7 @@ export function DetalleDeCancion({ id }: { id: string }) {
                         </span>
                         <span className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="font-mono text-[0.8125rem] text-tinta-suave">
+                            {version.autor ? `${version.autor} · ` : null}
                             {FECHA.format(new Date(version.creadoEn))}
                           </span>
                           {/* La etiqueta solo aporta información en las

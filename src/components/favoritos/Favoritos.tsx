@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { Estado } from "@/generated/prisma/enums";
+import { nombrarTonalidad } from "@/domain/musica";
+import type { Tono } from "@/domain/musica";
 import { ErrorDeApi, mensajeDeError } from "@/lib/api/cliente";
 import { useSesion } from "@/lib/sesion/SesionProvider";
 import { EstadoVacio } from "@/components/ui/EstadoVacio";
@@ -12,17 +13,16 @@ import { BotonEnlace } from "@/components/ui/Boton";
 /**
  * E.2 · Página de Favoritos (HU-07).
  *
- * RN-019: una versión que dejó de ser visible (eliminada) se excluye en
- * silencio, sin avisar — no es un error, es que ya no está.
+ * RN-019: la API omite en silencio las versiones que dejaron de ser visibles.
+ * No es un error, es que ya no están.
  */
 
 type FavoritoConVersion = {
   versionId: number;
   version: {
     id: number;
-    tonoOriginal: string;
-    estado: Estado;
-    eliminadoEn: string | null;
+    tonoOriginal: Tono;
+    menor: boolean;
     cancion: { id: number; titulo: string; artista: string };
   };
 };
@@ -81,9 +81,7 @@ export function Favoritos() {
 
         {favoritos ? (
           (() => {
-            const visibles = favoritos.filter((f) => f.version.eliminadoEn === null);
-
-            if (visibles.length === 0) {
+            if (favoritos.length === 0) {
               return (
                 <EstadoVacio
                   titulo="Aún no hay nada aquí"
@@ -95,7 +93,7 @@ export function Favoritos() {
 
             return (
               <ul className="grid gap-2">
-                {visibles.map(({ versionId, version }) => (
+                {favoritos.map(({ versionId, version }) => (
                   <li key={versionId}>
                     <div className="group flex items-center gap-4 rounded-xl border border-pauta bg-hoja px-4 py-3.5 transition-colors hover:border-acorde-borde hover:bg-hoja-alta">
                       <Link
@@ -103,7 +101,7 @@ export function Favoritos() {
                         className="grid size-12 shrink-0 place-items-center rounded-lg border border-acorde-borde bg-acorde-suave"
                       >
                         <span className="rotulo text-xl text-acorde">
-                          {version.tonoOriginal}
+                          {nombrarTonalidad(version.tonoOriginal, version.menor)}
                         </span>
                       </Link>
 
