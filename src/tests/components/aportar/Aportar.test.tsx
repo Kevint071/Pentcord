@@ -3,14 +3,21 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { Aportar } from "@/components/aportar/Aportar";
 
-const { pedirApiMock } = vi.hoisted(() => ({ pedirApiMock: vi.fn() }));
+const { pedirApiMock, usuarioId } = vi.hoisted(() => ({
+  pedirApiMock: vi.fn(),
+  usuarioId: { valor: 1 },
+}));
+
+// El `localStorage` propio de Node (25+) tapa al de jsdom y llega sin definir.
+declare const jsdom: { window: Window };
+vi.stubGlobal("localStorage", jsdom.window.localStorage);
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 vi.mock("@/lib/sesion/SesionProvider", () => ({
-  useSesion: () => ({ expirarSesion: vi.fn() }),
+  useSesion: () => ({ expirarSesion: vi.fn(), usuario: { id: usuarioId.valor } }),
 }));
 
 // Solo se sustituye la llamada a la red: el catálogo de errores y los mensajes
@@ -47,6 +54,8 @@ function acordes(container: HTMLElement) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
+  usuarioId.valor = 1;
   // Por defecto no hay ninguna canción parecida (RN-010).
   pedirApiMock.mockResolvedValue({ data: [] });
 });
@@ -172,6 +181,8 @@ describe("Aportar · canción nueva", () => {
         artista: "Aksel",
         contenido_chordpro: "[C]Cuando salga el [G]sol",
         tono_original: "C",
+        menor: false,
+        nota: "",
       },
     });
     expect(screen.getByRole("link", { name: "Ver la versión" })).toHaveAttribute(
@@ -207,6 +218,65 @@ describe("Aportar · canción nueva", () => {
   });
 });
 
+describe("Aportar · borrador", () => {
+  function escribirYSalir() {
+    const { unmount } = render(<Aportar cancionId={null} />);
+    rellenarDatos("Cuando salga el sol", "Aksel");
+    escribirCancion("[C]Hola");
+    unmount();
+  }
+
+  test("al volver a la pantalla lo escrito sigue ahí, y se puede descartar", async () => {
+    const user = userEvent.setup();
+    escribirYSalir();
+
+    const { unmount } = render(<Aportar cancionId={null} />);
+    expect(screen.getByLabelText("Título")).toHaveValue("Cuando salga el sol");
+    expect(screen.getByLabelText("Letra con acordes")).toHaveValue("[C]Hola");
+
+    await user.click(screen.getByRole("button", { name: /descartar/i }));
+    expect(screen.getByLabelText("Letra con acordes")).toHaveValue("");
+    unmount();
+
+    render(<Aportar cancionId={null} />);
+    expect(screen.getByLabelText("Título")).toHaveValue("");
+    expect(screen.queryByText(/recuperamos/i)).not.toBeInTheDocument();
+  });
+
+  test("no lo ve otra cuenta en el mismo navegador", () => {
+    escribirYSalir();
+    usuarioId.valor = 2;
+
+    render(<Aportar cancionId={null} />);
+    expect(screen.getByLabelText("Letra con acordes")).toHaveValue("");
+  });
+
+  test("se borra al enviar el aporte", async () => {
+    const user = userEvent.setup();
+    escribirYSalir();
+    pedirApiMock.mockImplementation((_ruta: string, opciones?: { method?: string }) =>
+      Promise.resolve(
+        opciones?.method === "POST"
+          ? { id: 7, titulo: "x", artista: "y", version: { id: 42, estado: "pendiente" } }
+          : { data: [] },
+      ),
+    );
+
+    render(<Aportar cancionId={null} />);
+    await user.click(botonDeGuardar());
+    await screen.findByText("Pendiente de revisión");
+
+    expect(localStorage).toHaveLength(0);
+  });
+
+  test("un borrador dañado se ignora", () => {
+    localStorage.setItem("pentcord:borrador:1:nueva", '{"titulo":3}');
+
+    render(<Aportar cancionId={null} />);
+    expect(screen.getByLabelText("Título")).toHaveValue("");
+  });
+});
+
 describe("Aportar · versión de una canción que ya existe", () => {
   test("nombra la canción, no pide título ni artista y guarda en su endpoint", async () => {
     const user = userEvent.setup();
@@ -235,9 +305,96 @@ describe("Aportar · versión de una canción que ya existe", () => {
         cuerpo: {
           contenido_chordpro: "[A]Otra versión",
           tono_original: "C",
+          menor: false,
+          nota: "",
         },
       }),
     );
     expect(await screen.findByText("Pendiente de revisión")).toBeInTheDocument();
+  });
+});
+
+describe("Aportar · lo que se pega", () => {
+  const PEGADO = "C              G\nCuando salga el sol";
+
+  test("ofrece convertir los acordes de encima de la letra, y la vista previa lo enseña antes", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Aportar cancionId={null} />);
+    rellenarDatos("Cuando salga el sol", "Aksel");
+    escribirCancion(PEGADO);
+
+    expect(acordes(container)).toEqual(["C", "G"]);
+    expect(screen.getByLabelText("Letra con acordes")).toHaveValue(PEGADO);
+    // Guardaría algo distinto de lo que enseña la vista previa.
+    expect(botonDeGuardar()).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Convertir" }));
+    expect(screen.getByLabelText("Letra con acordes")).toHaveValue(
+      "[C]Cuando salga el[G] sol",
+    );
+    expect(botonDeGuardar()).toBeEnabled();
+  });
+
+  test("se puede dejar como está", async () => {
+    const user = userEvent.setup();
+    render(<Aportar cancionId={null} />);
+    rellenarDatos("Cuando salga el sol", "Aksel");
+    escribirCancion(PEGADO);
+
+    await user.click(screen.getByRole("button", { name: "Dejarlo como está" }));
+    expect(screen.getByLabelText("Letra con acordes")).toHaveValue(PEGADO);
+    expect(botonDeGuardar()).toBeEnabled();
+  });
+
+  test("los metadatos rellenan el formulario sin pisar lo escrito a mano", () => {
+    render(<Aportar cancionId={null} />);
+    fireEvent.change(screen.getByLabelText("Artista"), { target: { value: "Yo" } });
+    escribirCancion("{title: Sol}\n{artist: Aksel}\n{key: F#m}\n{capo: 2}\n[F#m]Hola");
+
+    expect(screen.getByLabelText("Título")).toHaveValue("Sol");
+    expect(screen.getByLabelText("Artista")).toHaveValue("Yo");
+    expect(screen.getByRole("radio", { name: "F sostenido" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Menor" })).toBeChecked();
+    expect(botonDeGuardar()).toBeEnabled();
+
+    // Mientras se termina de escribir el metadato, el título lo sigue.
+    escribirCancion("{title: Solar}\n[F#m]Hola");
+    expect(screen.getByLabelText("Título")).toHaveValue("Solar");
+  });
+});
+
+test("corregir una versión rechazada parte de su texto y la envía como nueva", async () => {
+  const user = userEvent.setup();
+  pedirApiMock.mockImplementation((ruta: string) =>
+    Promise.resolve(
+      ruta === "/versiones/9"
+        ? {
+            data: {
+              tonoOriginal: "A",
+              menor: true,
+              nota: "en vivo",
+              contenidoChordpro: "[Am]Hola",
+              cancion: { id: 7, titulo: "Sol", artista: "Aksel" },
+            },
+          }
+        : { data: { id: 42, estado: "pendiente" } },
+    ),
+  );
+
+  render(<Aportar cancionId={null} corregirId={9} />);
+  expect(await screen.findByText(/Sol · Aksel/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Letra con acordes")).toHaveValue("[Am]Hola");
+
+  escribirCancion("[Am]Hola [E]tú");
+  await user.click(botonDeGuardar());
+
+  expect(pedirApiMock).toHaveBeenCalledWith("/canciones/7/versiones", {
+    method: "POST",
+    cuerpo: {
+      contenido_chordpro: "[Am]Hola [E]tú",
+      tono_original: "A",
+      menor: true,
+      nota: "en vivo",
+    },
   });
 });

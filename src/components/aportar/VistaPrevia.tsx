@@ -1,10 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { renderizar } from "@/domain/musica";
+import { nombrarTonalidad, renderizar, separarErrores } from "@/domain/musica";
 import type { DocumentoChordPro, ErrorDeSintaxis, Tono } from "@/domain/musica";
 import { Cifrado } from "@/components/visor/Cifrado";
-import { separarErrores } from "./errores";
 
 /**
  * E.3 · Vista previa del aporte (RN-011, RN-012, RN-013).
@@ -22,11 +21,13 @@ import { separarErrores } from "./errores";
 export function VistaPrevia({
   documento,
   tono,
+  menor,
   vacia,
   onIrAlPunto,
 }: {
   documento: DocumentoChordPro;
   tono: Tono;
+  menor: boolean;
   /** Sin nada escrito todavía: se explica qué va a aparecer aquí. */
   vacia: boolean;
   onIrAlPunto: (linea: number, columna: number) => void;
@@ -34,14 +35,18 @@ export function VistaPrevia({
   // El tono de la vista previa **es** el original: no hay transporte todavía,
   // pero sí ortografía de la tonalidad (en Eb un `C#` se pinta `Db`).
   const cifrado = useMemo(
-    () => renderizar(documento, { tonoOriginal: tono, tono, modo: "notas" }),
-    [documento, tono],
+    () =>
+      renderizar(documento, { tonoOriginal: tono, tono, modo: "notas", menor }),
+    [documento, tono, menor],
   );
 
   const { bloqueantes, avisos } = useMemo(
     () => separarErrores(documento.errores),
     [documento],
   );
+
+  const acordes = avisos.filter((a) => a.clase === "acorde-no-reconocido");
+  const llaves = avisos.filter((a) => a.clase === "directiva-no-reconocida");
 
   const lineasConError = useMemo(
     () => new Set(bloqueantes.map((error) => error.linea)),
@@ -51,7 +56,7 @@ export function VistaPrevia({
   return (
     <div>
       <p className="mb-3 font-mono text-[0.8125rem] text-tinta-suave">
-        tono {tono}
+        tono {nombrarTonalidad(tono, menor)}
       </p>
 
       <div className="rounded-xl border border-pauta bg-hoja px-4 py-4 sm:px-5">
@@ -79,17 +84,32 @@ export function VistaPrevia({
         />
       ) : null}
 
-      {avisos.length > 0 ? (
+      {acordes.length > 0 ? (
         <ListaDeErrores
           id="acordes-no-reconocidos"
           tono="neutro"
           titulo={
-            avisos.length === 1
+            acordes.length === 1
               ? "1 acorde que PentCord no sabe transportar"
-              : `${avisos.length} acordes que PentCord no sabe transportar`
+              : `${acordes.length} acordes que PentCord no sabe transportar`
           }
           nota="Se guardan y se muestran tal y como los escribas, pero no cambian al transportar la canción. Puedes guardar igualmente."
-          errores={avisos}
+          errores={acordes}
+          onIrAlPunto={onIrAlPunto}
+        />
+      ) : null}
+
+      {llaves.length > 0 ? (
+        <ListaDeErrores
+          id="llaves-no-reconocidas"
+          tono="neutro"
+          titulo={
+            llaves.length === 1
+              ? "1 indicación entre llaves que PentCord no usa"
+              : `${llaves.length} indicaciones entre llaves que PentCord no usa`
+          }
+          nota="Se muestran tal y como las escribas. Puedes guardar igualmente."
+          errores={llaves}
           onIrAlPunto={onIrAlPunto}
         />
       ) : null}

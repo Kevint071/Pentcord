@@ -10,7 +10,15 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { parsearChordPro } from "@/domain/musica";
+import {
+  CALIDADES,
+  SUFIJO_DE_CALIDAD,
+  alteracionDe,
+  convertirAcordesSobreLetra,
+  leerMetadatos,
+  parsearChordPro,
+  separarErrores,
+} from "@/domain/musica";
 import type { Tono } from "@/domain/musica";
 import type { Estado } from "@/generated/prisma/enums";
 import { ErrorDeApi, mensajeDeError, pedirApi } from "@/lib/api/cliente";
@@ -19,8 +27,9 @@ import { SelectorDeTono } from "@/components/visor/SelectorDeTono";
 import { CampoDeTexto } from "@/components/ui/Campo";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton, BotonEnlace } from "@/components/ui/Boton";
+import { Conmutador } from "@/components/ui/Conmutador";
 import { EtiquetaDeEstado } from "@/components/ui/EtiquetaDeEstado";
-import { separarErrores } from "./errores";
+import { guardarBorrador, leerBorrador } from "./borrador";
 import { VistaPrevia } from "./VistaPrevia";
 
 /**
@@ -32,7 +41,9 @@ import { VistaPrevia } from "./VistaPrevia";
  * - **Canción nueva**: título, artista, tono y ChordPro → `POST /canciones`.
  * - **Versión de una canción que ya existe**: tono y ChordPro →
  *   `POST /canciones/{id}/versiones`. Se llega con `?cancion=<id>` desde la
- *   ficha de la canción, o desde el aviso de posible duplicado (RN-010).
+ *   ficha de la canción, o desde el aviso de posible duplicado (RN-010). Con
+ *   `?corregir=<id>` se parte además del texto de una versión rechazada: se
+ *   envía como una versión nueva, la rechazada no cambia (RN-017).
  *
  * Cambiar de destino **no navega** a ninguna parte: solo cambia el estado. Si
  * navegara, quien acaba de escribir una canción entera la perdería justo en el
@@ -71,31 +82,40 @@ function mismoTexto(uno: string, otro: string) {
   );
 }
 
-/**
- * Un `401` al guardar puede ser la sesión vencida (15 min) o el bug de
- * `POST /canciones`, que responde `401` con la sesión intacta. La única forma
- * honesta de distinguirlos es volver a preguntar quién es el usuario.
- */
-async function laSesionSigueViva() {
-  try {
-    await pedirApi("/auth/me");
-    return true;
-  } catch {
-    return false;
-  }
-}
+export function Aportar({
+  cancionId,
+  corregirId = null,
+}: {
+  cancionId: number | null;
+  corregirId?: number | null;
+}) {
+  const { expirarSesion, usuario, esAdministrador } = useSesion();
 
-export function Aportar({ cancionId }: { cancionId: number | null }) {
-  const { expirarSesion } = useSesion();
+  // Por usuario, para que en un equipo compartido nadie vea lo de otro. Se fija
+  // al montar: `ExigeSesion` desmonta esta pantalla si la sesión cambia.
+  const [claveDeBorrador] = useState(
+    () =>
+      `pentcord:borrador:${usuario?.id}:${
+        corregirId === null ? (cancionId ?? "nueva") : `corregir-${corregirId}`
+      }`,
+  );
+  const [borrador] = useState(() => leerBorrador(claveDeBorrador));
+  const [recuperado, setRecuperado] = useState(borrador !== null);
 
   const [destino, setDestino] = useState<Destino>({ tipo: "nueva" });
-  const [cargandoCancion, setCargandoCancion] = useState(cancionId !== null);
+  const [cargandoCancion, setCargandoCancion] = useState(
+    cancionId !== null || corregirId !== null,
+  );
   const [errorDeCancion, setErrorDeCancion] = useState<string | null>(null);
 
-  const [titulo, setTitulo] = useState("");
-  const [artista, setArtista] = useState("");
-  const [tono, setTono] = useState<Tono>("C");
-  const [contenido, setContenido] = useState("");
+  const [titulo, setTitulo] = useState(borrador?.titulo ?? "");
+  const [artista, setArtista] = useState(borrador?.artista ?? "");
+  const [tono, setTono] = useState<Tono>(borrador?.tono ?? "C");
+  const [menor, setMenor] = useState(borrador?.menor ?? false);
+  const [nota, setNota] = useState(borrador?.nota ?? "");
+  const [contenido, setContenido] = useState(borrador?.contenido ?? "");
+  // Quien dijo que no a convertir los acordes, hasta que pegue otra cosa.
+  const [sinConvertir, setSinConvertir] = useState(false);
 
   // Atadas al término que las trajo: así el aviso no sobrevive al título que lo
   // provocó, y no hace falta limpiarlo desde el efecto.
@@ -103,14 +123,36 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
     termino: string;
     canciones: CancionResumen[];
   }>({ termino: "", canciones: [] });
-  const [revisionDeParecidas, setRevisionDeParecidas] = useState(0);
 
   const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<ReactNode | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
 
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const esNueva = destino.tipo === "nueva";
+
+  // Se guarda a cada cambio y se borra al enviarlo o al vaciar el formulario.
+  useEffect(() => {
+    const hayAlgo = Boolean(titulo.trim() || artista.trim() || contenido.trim());
+    guardarBorrador(
+      claveDeBorrador,
+      hayAlgo && !resultado
+        ? { titulo, artista, tono, menor, nota, contenido }
+        : null,
+    );
+  }, [claveDeBorrador, titulo, artista, tono, menor, nota, contenido, resultado]);
+
+  function vaciar() {
+    setContenido("");
+    setTitulo("");
+    setArtista("");
+    setTono("C");
+    setMenor(false);
+    setNota("");
+    setSinConvertir(false);
+    setParecidas({ termino: "", canciones: [] });
+    setRecuperado(false);
+  }
 
   // Se llega con `?cancion=<id>`: hay que saber de qué canción se trata para
   // poder nombrarla, no basta con el id.
@@ -138,6 +180,46 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
       vigente = false;
     };
   }, [cancionId]);
+
+  // Se llega con `?corregir=<id>`: el texto y la canción salen de esa versión.
+  useEffect(() => {
+    if (corregirId === null) return;
+    let vigente = true;
+
+    pedirApi<{
+      data: {
+        tonoOriginal: Tono;
+        menor: boolean;
+        nota: string | null;
+        contenidoChordpro: string;
+        cancion: CancionResumen;
+      };
+    }>(`/versiones/${corregirId}`)
+      .then(({ data }) => {
+        if (!vigente) return;
+        setDestino({ tipo: "version", cancion: data.cancion });
+        // Lo que ya se había empezado a corregir manda sobre el original.
+        if (borrador) return;
+        // Título y artista, por si lo que había que corregir era eso y se
+        // cambia a canción nueva.
+        setTitulo(data.cancion.titulo);
+        setArtista(data.cancion.artista);
+        setTono(data.tonoOriginal);
+        setMenor(data.menor);
+        setNota(data.nota ?? "");
+        setContenido(data.contenidoChordpro);
+      })
+      .catch((causa) => {
+        if (vigente) setErrorDeCancion(mensajeDeError(causa));
+      })
+      .finally(() => {
+        if (vigente) setCargandoCancion(false);
+      });
+
+    return () => {
+      vigente = false;
+    };
+  }, [corregirId, borrador]);
 
   // RN-010 · Advertencia de posible duplicado. No bloquea nada: si la búsqueda
   // falla se calla, porque avisar de un duplicado es una ayuda, no un requisito
@@ -169,9 +251,20 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
       vigente = false;
       clearTimeout(temporizador);
     };
-  }, [titulo, esNueva, revisionDeParecidas]);
+  }, [titulo, esNueva]);
 
-  const documento = useMemo(() => parsearChordPro(contenido), [contenido]);
+  // Acordes en una línea y letra debajo: se ofrece convertirlo, y mientras se
+  // decide la vista previa enseña cómo quedaría.
+  const conversion = useMemo(
+    () => (sinConvertir ? null : convertirAcordesSobreLetra(contenido)),
+    [contenido, sinConvertir],
+  );
+
+  const documento = useMemo(() => {
+    if (conversion === null) return parsearChordPro(contenido);
+    // Sin errores: sus líneas serían las del texto convertido, no las escritas.
+    return { ...parsearChordPro(conversion), errores: [] };
+  }, [contenido, conversion]);
   const { bloqueantes } = useMemo(
     () => separarErrores(documento.errores),
     [documento],
@@ -194,6 +287,8 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
         : faltaTitulo
           ? "Falta el título."
           : "Falta el artista."
+      : conversion !== null
+        ? "Elige si quieres convertir los acordes antes de guardar."
       : bloqueantes.length > 0
         ? bloqueantes.length === 1
           ? "Corrige el error de la vista previa para poder guardar."
@@ -218,6 +313,28 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
     area.setSelectionRange(posicion, posicion);
   }, []);
 
+  /** `{title:}`, `{artist:}` y `{key:}` rellenan el formulario, sin pisar lo escrito. */
+  function cambiarContenido(siguiente: string) {
+    const antes = leerMetadatos(contenido);
+    const ahora = leerMetadatos(siguiente);
+
+    if (ahora.titulo && (!titulo.trim() || titulo === antes.titulo)) {
+      setTitulo(ahora.titulo);
+    }
+    if (ahora.artista && (!artista.trim() || artista === antes.artista)) {
+      setArtista(ahora.artista);
+    }
+    if (
+      ahora.tonalidad &&
+      (ahora.tonalidad.tono !== antes.tonalidad?.tono ||
+        ahora.tonalidad.menor !== antes.tonalidad?.menor)
+    ) {
+      setTono(ahora.tonalidad.tono);
+      setMenor(ahora.tonalidad.menor);
+    }
+    setContenido(siguiente);
+  }
+
   function elegirCancion(cancion: CancionResumen) {
     setDestino({ tipo: "version", cancion });
     setError(null);
@@ -231,13 +348,20 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
     setEnviando(true);
     setError(null);
 
+    const aporte = {
+      contenido_chordpro: contenido,
+      tono_original: tono,
+      menor,
+      nota: nota.trim(),
+    };
+
     try {
       if (destino.tipo === "version") {
         const { data } = await pedirApi<{
           data: { id: number; estado: Estado };
         }>(`/canciones/${destino.cancion.id}/versiones`, {
           method: "POST",
-          cuerpo: { contenido_chordpro: contenido, tono_original: tono },
+          cuerpo: aporte,
         });
         setResultado({
           versionId: data.id,
@@ -255,8 +379,7 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
           cuerpo: {
             titulo: titulo.trim(),
             artista: artista.trim(),
-            contenido_chordpro: contenido,
-            tono_original: tono,
+            ...aporte,
           },
         });
         setResultado({
@@ -271,16 +394,8 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
       }
     } catch (causa) {
       if (causa instanceof ErrorDeApi && causa.code === "UNAUTHENTICATED") {
-        if (!(await laSesionSigueViva())) {
-          expirarSesion();
-          return;
-        }
-        // Sesión viva y aun así 401: es el bug de `POST /canciones` (B.4), que
-        // llama a su propio endpoint de versiones sin reenviar la cookie.
-        setError(esNueva ? <FalloAlCrearCancion /> : mensajeDeError(causa));
-        // La canción sí llegó a crearse: al volver a buscar aparece, y desde el
-        // aviso de duplicado se puede aportar la versión sin perder el texto.
-        if (esNueva) setRevisionDeParecidas((n) => n + 1);
+        // Lo escrito queda en el borrador y vuelve al entrar de nuevo.
+        expirarSesion();
         return;
       }
       setError(mensajeDeError(causa));
@@ -296,11 +411,7 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
           resultado={resultado}
           onAportarOtra={() => {
             setResultado(null);
-            setContenido("");
-            setTitulo("");
-            setArtista("");
-            setTono("C");
-            setParecidas({ termino: "", canciones: [] });
+            vaciar();
           }}
         />
       </Contenedor>
@@ -337,7 +448,7 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
         ) : (
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-tinta-suave">
             Escribe los acordes entre corchetes, justo antes de la sílaba en la
-            que entran. A la derecha ves cómo va quedando.
+            que entran. La vista previa te enseña cómo va quedando.
           </p>
         )}
       </header>
@@ -352,6 +463,21 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
         </div>
       ) : null}
 
+      {recuperado ? (
+        <div className="mt-5">
+          <Aviso>
+            Recuperamos lo que habías escrito.{" "}
+            <button
+              type="button"
+              onClick={vaciar}
+              className="font-medium text-tinta underline underline-offset-4"
+            >
+              Descartar y empezar de cero
+            </button>
+          </Aviso>
+        </div>
+      ) : null}
+
       <form onSubmit={guardar} className="mt-6 pb-12">
         {/* RN-012: en pantalla ancha el texto y su vista previa se miran; en
             móvil la vista previa va debajo, que es el orden en el que se lee. */}
@@ -363,6 +489,7 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
                   etiqueta="Título"
                   value={titulo}
                   onChange={(evento) => setTitulo(evento.target.value)}
+                  maxLength={200}
                   placeholder="Cuando salga el sol"
                   autoComplete="off"
                 />
@@ -370,6 +497,7 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
                   etiqueta="Artista"
                   value={artista}
                   onChange={(evento) => setArtista(evento.target.value)}
+                  maxLength={200}
                   placeholder="Quien la canta"
                   autoComplete="off"
                 />
@@ -396,9 +524,30 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
                 tonoActivo={tono}
                 tonoOriginal={null}
                 onCambiar={setTono}
+                alteracion={menor ? alteracionDe(tono, true) : undefined}
                 etiqueta="Tono original de la versión"
               />
+              <div className="mt-2">
+                <Conmutador
+                  etiqueta="Modo de la canción"
+                  opciones={[
+                    { valor: "mayor", etiqueta: "Mayor" },
+                    { valor: "menor", etiqueta: "Menor" },
+                  ]}
+                  valor={menor ? "menor" : "mayor"}
+                  onCambiar={(valor) => setMenor(valor === "menor")}
+                />
+              </div>
             </div>
+
+            <CampoDeTexto
+              etiqueta="Nota (opcional)"
+              value={nota}
+              onChange={(evento) => setNota(evento.target.value)}
+              placeholder="Acústica, en vivo…"
+              maxLength={60}
+              autoComplete="off"
+            />
 
             <div>
               <label
@@ -411,7 +560,8 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
                 id="chordpro"
                 ref={areaRef}
                 value={contenido}
-                onChange={(evento) => setContenido(evento.target.value)}
+                onChange={(evento) => cambiarContenido(evento.target.value)}
+                onPaste={() => setSinConvertir(false)}
                 rows={16}
                 spellCheck={false}
                 placeholder={EJEMPLO}
@@ -422,9 +572,38 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
           </div>
 
           <div className="lg:sticky lg:top-20 lg:self-start">
+            {conversion !== null ? (
+              <section className="mb-4 rounded-xl border border-acorde-borde bg-acorde-suave px-4 py-3.5">
+                <p className="text-sm font-medium text-tinta">
+                  Los acordes están encima de la letra
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-tinta-suave">
+                  PentCord los guarda dentro de ella. Abajo ves cómo quedaría al
+                  convertirlo: revisa que cada acorde caiga en su sílaba.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Boton
+                    type="button"
+                    tamano="compacto"
+                    onClick={() => cambiarContenido(conversion)}
+                  >
+                    Convertir
+                  </Boton>
+                  <Boton
+                    type="button"
+                    tamano="compacto"
+                    variante="secundario"
+                    onClick={() => setSinConvertir(true)}
+                  >
+                    Dejarlo como está
+                  </Boton>
+                </div>
+              </section>
+            ) : null}
             <VistaPrevia
               documento={documento}
               tono={tono}
+              menor={menor}
               vacia={contenidoVacio}
               onIrAlPunto={irAlPunto}
             />
@@ -452,8 +631,9 @@ export function Aportar({ cancionId }: { cancionId: number | null }) {
               <p className="text-sm text-tinta-suave">{motivoParaNoGuardar}</p>
             ) : (
               <p className="text-sm text-tinta-suave">
-                Queda pendiente de revisión hasta que un administrador la
-                apruebe.
+                {esAdministrador
+                  ? "Se publica en cuanto la guardes."
+                  : "Queda pendiente de revisión hasta que un administrador la apruebe."}
               </p>
             )}
           </div>
@@ -563,20 +743,6 @@ function AporteRecibido({
   );
 }
 
-/** El bug de `POST /canciones` (B.4), explicado sin dejar al usuario colgado. */
-function FalloAlCrearCancion() {
-  return (
-    <>
-      El servidor creó la canción pero no llegó a guardar la versión:{" "}
-      <code className="font-mono">POST /api/v1/canciones</code> llama a su
-      propio endpoint de versiones sin reenviar tu sesión, así que esa segunda
-      llamada se rechaza. Es un fallo conocido del backend (B.4), no tuyo. Tu
-      canción ya debería aparecer aquí arriba como posible duplicado: entra por
-      ahí y guarda la versión sin perder lo que escribiste.
-    </>
-  );
-}
-
 function Ayuda() {
   return (
     <details className="mt-3 rounded-lg border border-pauta bg-hoja px-3 py-2">
@@ -597,16 +763,21 @@ function Ayuda() {
           </code>
         </p>
         <p>
-          PentCord transporta mayor{" "}
-          <code className="font-mono text-tinta">C</code>, menor{" "}
-          <code className="font-mono text-tinta">Cm</code>, séptima{" "}
-          <code className="font-mono text-tinta">C7</code>,{" "}
-          <code className="font-mono text-tinta">Cmaj7</code>,{" "}
-          <code className="font-mono text-tinta">Cm7</code>,{" "}
-          <code className="font-mono text-tinta">Csus2</code>,{" "}
-          <code className="font-mono text-tinta">Csus4</code> y con bajo{" "}
-          <code className="font-mono text-tinta">C/E</code>. Cualquier otro se
-          guarda tal cual, pero se queda quieto al cambiar de tono.
+          PentCord transporta estos tipos de acorde, también con bajo (
+          <code className="font-mono text-tinta">C/E</code>):{" "}
+          <code className="font-mono text-tinta">
+            {CALIDADES.map((c) => `C${SUFIJO_DE_CALIDAD[c]}`).join(" ")}
+          </code>
+          . Cualquier otro se guarda tal cual, pero se queda quieto al cambiar de
+          tono.
+        </p>
+        <p>
+          También puedes pegar un cifrado con los acordes encima de la letra, o
+          un ChordPro con{" "}
+          <code className="font-mono text-tinta">
+            {"{title:} {artist:} {key:}"}
+          </code>
+          : rellenan el formulario.
         </p>
       </div>
     </details>

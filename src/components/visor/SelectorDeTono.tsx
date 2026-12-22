@@ -1,8 +1,13 @@
 "use client";
 
 import { useRef } from "react";
-import { TONOS, distanciaEnSemitonos } from "@/domain/musica";
-import type { Tono } from "@/domain/musica/tipos";
+import {
+  TONOS,
+  claseDeTono,
+  distanciaEnSemitonos,
+  nombrarNota,
+} from "@/domain/musica";
+import type { Alteracion, Tono } from "@/domain/musica/tipos";
 
 export { distanciaEnSemitonos };
 
@@ -29,12 +34,12 @@ export { distanciaEnSemitonos };
 const GLIFOS: Record<string, string> = { b: "♭", "#": "♯" };
 const PALABRAS: Record<string, string> = { b: " bemol", "#": " sostenido" };
 
-function pintarTono(tono: Tono) {
-  return tono.replace(/[b#]/, (s) => GLIFOS[s]);
+function pintarTono(nombre: string) {
+  return nombre.replace(/[b#]/, (s) => GLIFOS[s]);
 }
 
-function decirTono(tono: Tono) {
-  return tono.replace(/[b#]/, (s) => PALABRAS[s]);
+function decirTono(nombre: string) {
+  return nombre.replace(/[b#]/, (s) => PALABRAS[s]);
 }
 
 /** Un tono sin alteración: se pinta en tinta plena para poder buscarlo de un vistazo. */
@@ -54,6 +59,7 @@ export function SelectorDeTono({
   tonoActivo,
   tonoOriginal,
   onCambiar,
+  alteracion,
   etiqueta = "Tono de la canción",
 }: {
   tonoActivo: Tono;
@@ -63,6 +69,8 @@ export function SelectorDeTono({
    */
   tonoOriginal: Tono | null;
   onCambiar: (tono: Tono) => void;
+  /** Escribe los doce con el mismo signo. Sin él, con su nombre más habitual. */
+  alteracion?: Alteracion;
   etiqueta?: string;
 }) {
   const celdas = useRef(new Map<Tono, HTMLButtonElement>());
@@ -101,6 +109,9 @@ export function SelectorDeTono({
       {TONOS.map((tono) => {
         const seleccionado = tono === tonoActivo;
         const esOriginal = tono === tonoOriginal;
+        const nombre = alteracion
+          ? nombrarNota(claseDeTono(tono), alteracion)
+          : tono;
 
         return (
           <button
@@ -110,7 +121,7 @@ export function SelectorDeTono({
             aria-checked={seleccionado}
             // Tabulación itinerante: un solo alto de tabulador para los doce.
             tabIndex={seleccionado ? 0 : -1}
-            aria-label={`${decirTono(tono)}${esOriginal ? ", tono original" : ""}`}
+            aria-label={`${decirTono(nombre)}${esOriginal ? ", tono original" : ""}`}
             onClick={() => onCambiar(tono)}
             ref={(nodo) => {
               if (nodo) celdas.current.set(tono, nodo);
@@ -125,7 +136,7 @@ export function SelectorDeTono({
             }`}
           >
             <span className="rotulo text-[0.9375rem] sm:text-base">
-              {pintarTono(tono)}
+              {pintarTono(nombre)}
             </span>
             {esOriginal ? (
               /* Dónde está casa: un punto bajo el nombre, como la marca que se
