@@ -1,57 +1,26 @@
-// src/app/api/canciones/[id]/route.ts
 import { NextResponse } from "next/server";
+import { leerId } from "@/lib/entrada";
+import { ApiError, toErrorResponse } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { getUserFromToken } from "@/lib/getUserFromToken";
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const { id: idParam } = await params;
-  const id = Number(idParam);
-  // Validar que el id sea un número válido
-  if (Number.isNaN(id)) {
-    return NextResponse.json(
-      { error: "El id proporcionado no es válido" },
-      { status: 400 },
-    );
-  }
-
-  const { userdb, error } = await getUserFromToken(request);
-
-  if (error) {
-    return NextResponse.json(
-      { error: error.message },
-      { status: error.status },
-    );
-  }
-
   try {
-    const cancion = await prisma.cancion.findFirst({
-      where: {
-        id,
-        eliminadoEn: null,
-        ...(userdb.rol === "musico" && process.env.NODE_ENV === "production"
-          ? { estado: "verificada" }
-          : {}),
-      },
-      include: {
-        _count: { select: { versiones: true } },
-      },
-    });
+    const id = leerId((await params).id);
 
-    if (!cancion) {
-      return NextResponse.json(
-        { error: "Canción no encontrada" },
-        { status: 404 },
-      );
-    }
+    // RN-008: ver una canción no exige cuenta. Tampoco se filtra por `estado`:
+    // nada lo pasa nunca a "verificada", así que filtrar daría 404 siempre. Lo
+    // que se revisa son las versiones, y esas ya las filtra su propia ruta.
+    const cancion = await prisma.cancion.findFirst({
+      where: { id, eliminadoEn: null },
+      select: { id: true, titulo: true, artista: true, creadoEn: true },
+    });
+    if (!cancion) throw new ApiError("NOT_FOUND", "Canción no encontrada");
 
     return NextResponse.json({ data: cancion });
   } catch (error) {
-    return NextResponse.json(
-      { error: "Error al obtener la canción" },
-      { status: 500 },
-    );
+    return toErrorResponse(error);
   }
 }
