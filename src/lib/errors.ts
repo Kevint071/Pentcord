@@ -117,5 +117,6 @@ export function toErrorResponse(error: unknown): NextResponse<ApiErrorBody> {
   if (error instanceof ApiError) {
     return errorResponse(error.code, error.message, error.details);
   }
+  console.error(error);
   return errorResponse("INTERNAL_ERROR");
 }
