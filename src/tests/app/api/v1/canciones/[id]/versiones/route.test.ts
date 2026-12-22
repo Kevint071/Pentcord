@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { Prisma } from "@/generated/prisma/client";
 
 const getUserFromTokenMock = vi.fn();
 const versionCreateMock = vi.fn();
+const cancionMock = vi.fn();
 
 vi.mock("@/lib/getUserFromToken", () => ({
   getUserFromToken: (...args: unknown[]) => getUserFromTokenMock(...args),
@@ -10,6 +10,7 @@ vi.mock("@/lib/getUserFromToken", () => ({
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    cancion: { findFirst: (...args: unknown[]) => cancionMock(...args) },
     version: { create: (...args: unknown[]) => versionCreateMock(...args) },
   },
 }));
@@ -26,36 +27,76 @@ function crearRequest(body: unknown) {
 
 const params = Promise.resolve({ id: "1" });
 
-describe("POST /api/v1/canciones/[id]/versiones — manejo de errores", () => {
+describe("POST /api/v1/canciones/[id]/versiones", () => {
   beforeEach(() => {
     getUserFromTokenMock.mockReset();
     versionCreateMock.mockReset();
+    cancionMock.mockReset().mockResolvedValue({ id: 1 });
     getUserFromTokenMock.mockResolvedValue({
       userId: 7,
-      userdb: {},
+      userdb: { id: 7, rol: "musico" },
       error: null,
     });
   });
 
-  it("no expone code ni meta de Prisma cuando la creación falla con un error conocido", async () => {
-    versionCreateMock.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError("Foreign key constraint failed", {
-        code: "P2003",
-        clientVersion: "0.0.0",
-        meta: { field_name: "cancionId" },
-      }),
-    );
-
+  const enviar = async (cuerpo: Record<string, unknown>) => {
     const response = await POST(
-      crearRequest({ contenido_chordpro: "[C]Hola", tono_original: "C" }),
+      crearRequest({ contenido_chordpro: "[C]Hola", tono_original: "C", ...cuerpo }),
       { params },
     );
-    const body = await response.json();
+    return { status: response.status, body: await response.json() };
+  };
 
-    expect(response.status).toBe(400);
-    expect(body).toEqual({ error: "Error de base de datos al crear la versión" });
-    expect(body.code).toBeUndefined();
-    expect(body.meta).toBeUndefined();
+  it("aportar a una canción que no existe es un 404, y no crea nada", async () => {
+    cancionMock.mockResolvedValue(null);
+
+    expect((await enviar({})).status).toBe(404);
+    expect(versionCreateMock).not.toHaveBeenCalled();
+  });
+
+  it("RN-009 · rechaza el ChordPro mal escrito diciendo dónde", async () => {
+    const { status, body } = await enviar({ contenido_chordpro: "[C]Hola\n[G adiós" });
+
+    expect(status).toBe(400);
+    expect(body.error.details).toMatchObject({ linea: 2, columna: 1 });
+    expect(versionCreateMock).not.toHaveBeenCalled();
+  });
+
+  it.each([{ tono_original: "H" }, { tono_original: "Am" }, { contenido_chordpro: "  " }, { contenido_chordpro: 3 }, { nota: "x".repeat(61) }])(
+    "rechaza %j",
+    async (cuerpo) => {
+      expect((await enviar(cuerpo)).status).toBe(400);
+      expect(versionCreateMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("RN-005 / RN-014 · guarda un acorde no reconocido, pendiente si es de un músico", async () => {
+    versionCreateMock.mockResolvedValue({ id: 5 });
+
+    await enviar({ contenido_chordpro: "[C7b9]Hola", menor: true, nota: " en vivo " });
+
+    const { data } = versionCreateMock.mock.calls[0][0];
+    expect(data).toEqual({
+      cancionId: 1,
+      autorId: 7,
+      tonoOriginal: "C",
+      menor: true,
+      nota: "en vivo",
+      contenidoChordpro: "[C7b9]Hola",
+    });
+  });
+
+  it("RN-014 · lo que aporta un administrador nace verificado", async () => {
+    getUserFromTokenMock.mockResolvedValue({
+      userId: 1,
+      userdb: { id: 1, rol: "administrador" },
+      error: null,
+    });
+    versionCreateMock.mockResolvedValue({ id: 5 });
+
+    await enviar({});
+
+    expect(versionCreateMock.mock.calls[0][0].data.estado).toBe("verificada");
   });
 
   it("no expone el error crudo cuando la creación falla por una causa desconocida", async () => {
@@ -68,7 +109,8 @@ describe("POST /api/v1/canciones/[id]/versiones — manejo de errores", () => {
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    expect(body).toEqual({ error: "Error al crear la versión" });
-    expect(body.detail).toBeUndefined();
+    expect(body).toEqual({
+      error: { code: "INTERNAL_ERROR", message: "Error interno del servidor" },
+    });
   });
 });

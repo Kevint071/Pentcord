@@ -1,52 +1,44 @@
-// src/app/api/v1/canciones/[id]/versiones/route.ts
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { leerCuerpo, leerId } from "@/lib/entrada";
+import { ApiError, toErrorResponse } from "@/lib/errors";
 import { getUserFromToken } from "@/lib/getUserFromToken";
+import { leerAporte } from "@/lib/leerAporte";
+import { exigirUsuario, versionVisiblePara } from "@/lib/permisos";
+import { prisma } from "@/lib/prisma";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const { id: idParam } = await params;
-  const cancionId = Number(idParam);
-
-  if (!idParam || isNaN(cancionId)) {
-    return NextResponse.json(
-      { error: "ID de canción no proporcionado o inválido" },
-      { status: 400 },
-    );
-  }
-
   try {
-    // RN-015: una versión verificada es visible para cualquiera; una que no
-    // lo es solo para su autor o para un administrador.
-    const { userId, userdb } = await getUserFromToken(request);
-    const esAdmin = userdb?.rol === "administrador";
+    const cancionId = leerId((await params).id);
+    const { userdb } = await getUserFromToken(request);
 
     const versiones = await prisma.version.findMany({
-      where: {
-        cancionId,
-        eliminadoEn: null,
-        ...(esAdmin
-          ? {}
-          : { OR: [{ estado: "verificada" }, { autorId: userId ?? -1 }] }),
-      },
+      where: { cancionId, ...versionVisiblePara(userdb) },
       select: {
         id: true,
         autorId: true,
         estado: true,
         tonoOriginal: true,
+        menor: true,
+        nota: true,
         creadoEn: true,
+        autor: { select: { username: true, eliminadoEn: true } },
       },
+      // Fijo, para que «Versión 2» sea siempre la misma.
+      orderBy: { id: "asc" },
     });
 
-    return NextResponse.json({ data: versiones });
+    return NextResponse.json({
+      data: versiones.map(({ autor, ...version }) => ({
+        ...version,
+        // Quien eliminó su cuenta deja sus versiones, pero no su nombre.
+        autor: autor.eliminadoEn ? null : autor.username,
+      })),
+    });
   } catch (error) {
-    console.error("Error al obtener las versiones:", error);
-    return NextResponse.json(
-      { error: "Error interno del servidor" },
-      { status: 500 },
-    );
+    return toErrorResponse(error);
   }
 }
 
@@ -54,48 +46,20 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const { id: idParam } = await params;
-  const cancionId = Number(idParam);
-
-  if (!idParam || isNaN(cancionId)) {
-    return NextResponse.json(
-      { error: "ID de canción no proporcionado o inválido" },
-      { status: 400 },
-    );
-  }
-
   try {
-    const body = await request.json();
-    const { userId, error } = await getUserFromToken(request);
+    const { userdb } = await exigirUsuario(request);
+    const cancionId = leerId((await params).id);
+    const aporte = leerAporte(await leerCuerpo(request), userdb);
 
-    if (error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: error.status },
-      );
-    }
-    const { contenido_chordpro, tono_original } = body;
+    const cancion = await prisma.cancion.findFirst({
+      where: { id: cancionId, eliminadoEn: null },
+      select: { id: true },
+    });
+    if (!cancion) throw new ApiError("NOT_FOUND", "Canción no encontrada");
 
-    if (!contenido_chordpro || !userId || !tono_original) {
-      return NextResponse.json(
-        {
-          error: "contenido_chordpro, userid y tono_original son obligatorios",
-        },
-        { status: 400 },
-      );
-    }
     const version = await prisma.version.create({
-      data: {
-        cancionId,
-        autorId: Number(userId),
-        tonoOriginal: tono_original,
-        contenidoChordpro: contenido_chordpro,
-      },
-      select: {
-        id: true,
-        estado: true,
-        tonoOriginal: true,
-      },
+      data: { ...aporte, cancionId },
+      select: { id: true, estado: true, tonoOriginal: true },
     });
 
     return NextResponse.json(
@@ -109,9 +73,6 @@ export async function POST(
       { status: 201 },
     );
   } catch (error) {
-    return NextResponse.json(
-      { error: "Error al crear la versión" },
-      { status: 500 },
-    );
+    return toErrorResponse(error);
   }
 }

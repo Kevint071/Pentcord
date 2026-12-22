@@ -1,8 +1,11 @@
-// src/app/api/canciones/route.ts
 import { NextResponse } from "next/server";
+import type { Prisma } from "@/generated/prisma/client";
+import { leerCuerpo, leerEntero, leerTexto } from "@/lib/entrada";
+import { toErrorResponse } from "@/lib/errors";
+import { leerAporte } from "@/lib/leerAporte";
+import { normalizarBusqueda } from "@/lib/normalizarBusqueda";
+import { exigirUsuario } from "@/lib/permisos";
 import { prisma } from "@/lib/prisma";
-import { Prisma } from "@/generated/prisma/client";
-import { getUserFromToken } from "@/lib/getUserFromToken";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -69,43 +72,25 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { userId, error } = await getUserFromToken(request);
+    const { userdb } = await exigirUsuario(request);
+    const cuerpo = await leerCuerpo(request);
+    const titulo = leerTexto(cuerpo.titulo, "titulo", 200);
+    const artista = leerTexto(cuerpo.artista, "artista", 200);
+    const aporte = leerAporte(cuerpo, userdb);
 
-    if (error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: error.status },
-      );
-    }
-
-    const body = await request.json();
-    const { titulo, artista, contenido_chordpro, tono_original } = body;
-
-    // Validación básica de campos obligatorios: canción y primera versión se
-    // crean juntas, así que hace falta lo que pide cada una de las dos.
-    if (!titulo || !artista || !contenido_chordpro || !tono_original) {
-      return NextResponse.json(
-        {
-          error:
-            "titulo, artista, contenido_chordpro y tono_original son obligatorios",
-        },
-        { status: 400 },
-      );
-    }
-
+    // Canción y primera versión se crean juntas, o ninguna.
     const { cancion, version } = await prisma.$transaction(async (tx) => {
       const cancion = await tx.cancion.create({
-        data: { titulo, artista },
+        data: {
+          titulo,
+          artista,
+          busqueda: normalizarBusqueda(`${titulo} ${artista}`),
+        },
         select: { id: true, titulo: true, artista: true },
       });
 
       const version = await tx.version.create({
-        data: {
-          cancionId: cancion.id,
-          autorId: userId,
-          tonoOriginal: tono_original,
-          contenidoChordpro: contenido_chordpro,
-        },
+        data: { ...aporte, cancionId: cancion.id },
         select: { id: true, estado: true, tonoOriginal: true },
       });
 
@@ -126,16 +111,6 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      return NextResponse.json(
-        { error: "Error de base de datos al crear la canción" },
-        { status: 400 },
-      );
-    }
-
-    return NextResponse.json(
-      { error: "Error al crear la canción" },
-      { status: 500 },
-    );
+    return toErrorResponse(error);
   }
 }
