@@ -13,10 +13,12 @@ model User {
   email               String?             @unique
   metodoAutenticacion MetodoAutenticacion @map("metodo_autenticacion")
   password            String?             @map("password")
-  googleId            String?             @map("google_id")
+  googleId            String?             @unique @map("google_id")
   rol                 Rol                 @default(musico)
   fotoPerfilUrl       String?             @map("foto_perfil_url")
   tema                String?             @db.VarChar(10) @map("tema")
+  /// Viaja en los tokens: al aumentarla, las demás sesiones dejan de valer.
+  versionSesion       Int                 @default(0) @map("version_sesion")
   creadoEn            DateTime            @default(now()) @map("creado_en")
   eliminadoEn         DateTime?           @map("eliminado_en")
 
@@ -30,12 +32,15 @@ model Cancion {
   id          Int            @id @default(autoincrement())
   titulo      String         @db.VarChar(200)
   artista     String         @db.VarChar(200)
+  /// Título y artista sin tildes y en minúsculas (`normalizarBusqueda`).
+  busqueda    String         @default("")
   estado      Estado         @default(pendiente)
   creadoEn    DateTime       @default(now()) @map("creado_en")
   eliminadoEn DateTime?      @map("eliminado_en")
 
   versiones Version[]
 
+  @@index([titulo, artista])
   @@map("canciones")
 }
 
@@ -44,16 +49,26 @@ model Version {
   cancionId         Int           @map("cancion_id")
   autorId           Int           @map("autor_id")
   tonoOriginal      String        @map("tono_original") @db.VarChar(10)
+  /// El tono original es menor: `tonoOriginal` guarda solo la tónica.
+  menor             Boolean       @default(false)
   contenidoChordpro String        @map("contenido_chordpro")
+  /// Lo que distingue a esta versión: «acústica», «en vivo».
+  nota              String?       @db.VarChar(60)
   estado            Estado        @default(pendiente)
   creadoEn          DateTime      @default(now()) @map("creado_en")
   revisadoEn        DateTime?     @map("revisado_en")
-  eliminadoEn       DateTime?     @map("eliminado_en")
+  motivoRechazo     String?       @map("motivo_rechazo") @db.VarChar(500)
+  /// Su autor pidió eliminarla y ningún administrador ha decidido todavía.
+  eliminacionSolicitadaEn DateTime? @map("eliminacion_solicitada_en")
+  eliminadoEn      DateTime?     @map("eliminado_en")
 
   favoritos Favorito[]
   autor     User    @relation("AutorVersion", fields: [autorId], references: [id], onDelete: Restrict)
   cancion   Cancion @relation(fields: [cancionId], references: [id], onDelete: Restrict)
 
+  @@index([cancionId])
+  @@index([autorId])
+  @@index([estado])
   @@map("versiones")
 }
 

@@ -28,10 +28,12 @@ export type AggregateUser = {
 
 export type UserAvgAggregateOutputType = {
   id: number | null
+  versionSesion: number | null
 }
 
 export type UserSumAggregateOutputType = {
   id: number | null
+  versionSesion: number | null
 }
 
 export type UserMinAggregateOutputType = {
@@ -44,6 +46,7 @@ export type UserMinAggregateOutputType = {
   rol: $Enums.Rol | null
   fotoPerfilUrl: string | null
   tema: string | null
+  versionSesion: number | null
   creadoEn: Date | null
   eliminadoEn: Date | null
 }
@@ -58,6 +61,7 @@ export type UserMaxAggregateOutputType = {
   rol: $Enums.Rol | null
   fotoPerfilUrl: string | null
   tema: string | null
+  versionSesion: number | null
   creadoEn: Date | null
   eliminadoEn: Date | null
 }
@@ -72,6 +76,7 @@ export type UserCountAggregateOutputType = {
   rol: number
   fotoPerfilUrl: number
   tema: number
+  versionSesion: number
   creadoEn: number
   eliminadoEn: number
   _all: number
@@ -80,10 +85,12 @@ export type UserCountAggregateOutputType = {
 
 export type UserAvgAggregateInputType = {
   id?: true
+  versionSesion?: true
 }
 
 export type UserSumAggregateInputType = {
   id?: true
+  versionSesion?: true
 }
 
 export type UserMinAggregateInputType = {
@@ -96,6 +103,7 @@ export type UserMinAggregateInputType = {
   rol?: true
   fotoPerfilUrl?: true
   tema?: true
+  versionSesion?: true
   creadoEn?: true
   eliminadoEn?: true
 }
@@ -110,6 +118,7 @@ export type UserMaxAggregateInputType = {
   rol?: true
   fotoPerfilUrl?: true
   tema?: true
+  versionSesion?: true
   creadoEn?: true
   eliminadoEn?: true
 }
@@ -124,6 +133,7 @@ export type UserCountAggregateInputType = {
   rol?: true
   fotoPerfilUrl?: true
   tema?: true
+  versionSesion?: true
   creadoEn?: true
   eliminadoEn?: true
   _all?: true
@@ -225,6 +235,7 @@ export type UserGroupByOutputType = {
   rol: $Enums.Rol
   fotoPerfilUrl: string | null
   tema: string | null
+  versionSesion: number
   creadoEn: Date
   eliminadoEn: Date | null
   _count: UserCountAggregateOutputType | null
@@ -262,6 +273,7 @@ export type UserWhereInput = {
   rol?: Prisma.EnumRolFilter<"User"> | $Enums.Rol
   fotoPerfilUrl?: Prisma.StringNullableFilter<"User"> | string | null
   tema?: Prisma.StringNullableFilter<"User"> | string | null
+  versionSesion?: Prisma.IntFilter<"User"> | number
   creadoEn?: Prisma.DateTimeFilter<"User"> | Date | string
   eliminadoEn?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   favoritos?: Prisma.FavoritoListRelationFilter
@@ -278,6 +290,7 @@ export type UserOrderByWithRelationInput = {
   rol?: Prisma.SortOrder
   fotoPerfilUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   tema?: Prisma.SortOrderInput | Prisma.SortOrder
+  versionSesion?: Prisma.SortOrder
   creadoEn?: Prisma.SortOrder
   eliminadoEn?: Prisma.SortOrderInput | Prisma.SortOrder
   favoritos?: Prisma.FavoritoOrderByRelationAggregateInput
@@ -288,20 +301,21 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   id?: number
   username?: string
   email?: string
+  googleId?: string
   AND?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
   OR?: Prisma.UserWhereInput[]
   NOT?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
   metodoAutenticacion?: Prisma.EnumMetodoAutenticacionFilter<"User"> | $Enums.MetodoAutenticacion
   password?: Prisma.StringNullableFilter<"User"> | string | null
-  googleId?: Prisma.StringNullableFilter<"User"> | string | null
   rol?: Prisma.EnumRolFilter<"User"> | $Enums.Rol
   fotoPerfilUrl?: Prisma.StringNullableFilter<"User"> | string | null
   tema?: Prisma.StringNullableFilter<"User"> | string | null
+  versionSesion?: Prisma.IntFilter<"User"> | number
   creadoEn?: Prisma.DateTimeFilter<"User"> | Date | string
   eliminadoEn?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   favoritos?: Prisma.FavoritoListRelationFilter
   versionesCreadas?: Prisma.VersionListRelationFilter
-}, "id" | "username" | "email">
+}, "id" | "username" | "email" | "googleId">
 
 export type UserOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -313,6 +327,7 @@ export type UserOrderByWithAggregationInput = {
   rol?: Prisma.SortOrder
   fotoPerfilUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   tema?: Prisma.SortOrderInput | Prisma.SortOrder
+  versionSesion?: Prisma.SortOrder
   creadoEn?: Prisma.SortOrder
   eliminadoEn?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.UserCountOrderByAggregateInput
@@ -335,6 +350,7 @@ export type UserScalarWhereWithAggregatesInput = {
   rol?: Prisma.EnumRolWithAggregatesFilter<"User"> | $Enums.Rol
   fotoPerfilUrl?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   tema?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  versionSesion?: Prisma.IntWithAggregatesFilter<"User"> | number
   creadoEn?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
   eliminadoEn?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
 }
@@ -348,6 +364,7 @@ export type UserCreateInput = {
   rol?: $Enums.Rol
   fotoPerfilUrl?: string | null
   tema?: string | null
+  versionSesion?: number
   creadoEn?: Date | string
   eliminadoEn?: Date | string | null
   favoritos?: Prisma.FavoritoCreateNestedManyWithoutUserInput
@@ -364,6 +381,7 @@ export type UserUncheckedCreateInput = {
   rol?: $Enums.Rol
   fotoPerfilUrl?: string | null
   tema?: string | null
+  versionSesion?: number
   creadoEn?: Date | string
   eliminadoEn?: Date | string | null
   favoritos?: Prisma.FavoritoUncheckedCreateNestedManyWithoutUserInput
@@ -379,6 +397,7 @@ export type UserUpdateInput = {
   rol?: Prisma.EnumRolFieldUpdateOperationsInput | $Enums.Rol
   fotoPerfilUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tema?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  versionSesion?: Prisma.IntFieldUpdateOperationsInput | number
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   favoritos?: Prisma.FavoritoUpdateManyWithoutUserNestedInput
@@ -395,6 +414,7 @@ export type UserUncheckedUpdateInput = {
   rol?: Prisma.EnumRolFieldUpdateOperationsInput | $Enums.Rol
   fotoPerfilUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tema?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  versionSesion?: Prisma.IntFieldUpdateOperationsInput | number
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   favoritos?: Prisma.FavoritoUncheckedUpdateManyWithoutUserNestedInput
@@ -411,6 +431,7 @@ export type UserCreateManyInput = {
   rol?: $Enums.Rol
   fotoPerfilUrl?: string | null
   tema?: string | null
+  versionSesion?: number
   creadoEn?: Date | string
   eliminadoEn?: Date | string | null
 }
@@ -424,6 +445,7 @@ export type UserUpdateManyMutationInput = {
   rol?: Prisma.EnumRolFieldUpdateOperationsInput | $Enums.Rol
   fotoPerfilUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tema?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  versionSesion?: Prisma.IntFieldUpdateOperationsInput | number
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -438,6 +460,7 @@ export type UserUncheckedUpdateManyInput = {
   rol?: Prisma.EnumRolFieldUpdateOperationsInput | $Enums.Rol
   fotoPerfilUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tema?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  versionSesion?: Prisma.IntFieldUpdateOperationsInput | number
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -452,12 +475,14 @@ export type UserCountOrderByAggregateInput = {
   rol?: Prisma.SortOrder
   fotoPerfilUrl?: Prisma.SortOrder
   tema?: Prisma.SortOrder
+  versionSesion?: Prisma.SortOrder
   creadoEn?: Prisma.SortOrder
   eliminadoEn?: Prisma.SortOrder
 }
 
 export type UserAvgOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  versionSesion?: Prisma.SortOrder
 }
 
 export type UserMaxOrderByAggregateInput = {
@@ -470,6 +495,7 @@ export type UserMaxOrderByAggregateInput = {
   rol?: Prisma.SortOrder
   fotoPerfilUrl?: Prisma.SortOrder
   tema?: Prisma.SortOrder
+  versionSesion?: Prisma.SortOrder
   creadoEn?: Prisma.SortOrder
   eliminadoEn?: Prisma.SortOrder
 }
@@ -484,12 +510,14 @@ export type UserMinOrderByAggregateInput = {
   rol?: Prisma.SortOrder
   fotoPerfilUrl?: Prisma.SortOrder
   tema?: Prisma.SortOrder
+  versionSesion?: Prisma.SortOrder
   creadoEn?: Prisma.SortOrder
   eliminadoEn?: Prisma.SortOrder
 }
 
 export type UserSumOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  versionSesion?: Prisma.SortOrder
 }
 
 export type UserScalarRelationFilter = {
@@ -513,20 +541,20 @@ export type EnumRolFieldUpdateOperationsInput = {
   set?: $Enums.Rol
 }
 
-export type DateTimeFieldUpdateOperationsInput = {
-  set?: Date | string
-}
-
-export type NullableDateTimeFieldUpdateOperationsInput = {
-  set?: Date | string | null
-}
-
 export type IntFieldUpdateOperationsInput = {
   set?: number
   increment?: number
   decrement?: number
   multiply?: number
   divide?: number
+}
+
+export type DateTimeFieldUpdateOperationsInput = {
+  set?: Date | string
+}
+
+export type NullableDateTimeFieldUpdateOperationsInput = {
+  set?: Date | string | null
 }
 
 export type UserCreateNestedOneWithoutVersionesCreadasInput = {
@@ -566,6 +594,7 @@ export type UserCreateWithoutVersionesCreadasInput = {
   rol?: $Enums.Rol
   fotoPerfilUrl?: string | null
   tema?: string | null
+  versionSesion?: number
   creadoEn?: Date | string
   eliminadoEn?: Date | string | null
   favoritos?: Prisma.FavoritoCreateNestedManyWithoutUserInput
@@ -581,6 +610,7 @@ export type UserUncheckedCreateWithoutVersionesCreadasInput = {
   rol?: $Enums.Rol
   fotoPerfilUrl?: string | null
   tema?: string | null
+  versionSesion?: number
   creadoEn?: Date | string
   eliminadoEn?: Date | string | null
   favoritos?: Prisma.FavoritoUncheckedCreateNestedManyWithoutUserInput
@@ -611,6 +641,7 @@ export type UserUpdateWithoutVersionesCreadasInput = {
   rol?: Prisma.EnumRolFieldUpdateOperationsInput | $Enums.Rol
   fotoPerfilUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tema?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  versionSesion?: Prisma.IntFieldUpdateOperationsInput | number
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   favoritos?: Prisma.FavoritoUpdateManyWithoutUserNestedInput
@@ -626,6 +657,7 @@ export type UserUncheckedUpdateWithoutVersionesCreadasInput = {
   rol?: Prisma.EnumRolFieldUpdateOperationsInput | $Enums.Rol
   fotoPerfilUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tema?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  versionSesion?: Prisma.IntFieldUpdateOperationsInput | number
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   favoritos?: Prisma.FavoritoUncheckedUpdateManyWithoutUserNestedInput
@@ -640,6 +672,7 @@ export type UserCreateWithoutFavoritosInput = {
   rol?: $Enums.Rol
   fotoPerfilUrl?: string | null
   tema?: string | null
+  versionSesion?: number
   creadoEn?: Date | string
   eliminadoEn?: Date | string | null
   versionesCreadas?: Prisma.VersionCreateNestedManyWithoutAutorInput
@@ -655,6 +688,7 @@ export type UserUncheckedCreateWithoutFavoritosInput = {
   rol?: $Enums.Rol
   fotoPerfilUrl?: string | null
   tema?: string | null
+  versionSesion?: number
   creadoEn?: Date | string
   eliminadoEn?: Date | string | null
   versionesCreadas?: Prisma.VersionUncheckedCreateNestedManyWithoutAutorInput
@@ -685,6 +719,7 @@ export type UserUpdateWithoutFavoritosInput = {
   rol?: Prisma.EnumRolFieldUpdateOperationsInput | $Enums.Rol
   fotoPerfilUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tema?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  versionSesion?: Prisma.IntFieldUpdateOperationsInput | number
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   versionesCreadas?: Prisma.VersionUpdateManyWithoutAutorNestedInput
@@ -700,6 +735,7 @@ export type UserUncheckedUpdateWithoutFavoritosInput = {
   rol?: Prisma.EnumRolFieldUpdateOperationsInput | $Enums.Rol
   fotoPerfilUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tema?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  versionSesion?: Prisma.IntFieldUpdateOperationsInput | number
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   versionesCreadas?: Prisma.VersionUncheckedUpdateManyWithoutAutorNestedInput
@@ -755,6 +791,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   rol?: boolean
   fotoPerfilUrl?: boolean
   tema?: boolean
+  versionSesion?: boolean
   creadoEn?: boolean
   eliminadoEn?: boolean
   favoritos?: boolean | Prisma.User$favoritosArgs<ExtArgs>
@@ -772,6 +809,7 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   rol?: boolean
   fotoPerfilUrl?: boolean
   tema?: boolean
+  versionSesion?: boolean
   creadoEn?: boolean
   eliminadoEn?: boolean
 }, ExtArgs["result"]["user"]>
@@ -786,6 +824,7 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   rol?: boolean
   fotoPerfilUrl?: boolean
   tema?: boolean
+  versionSesion?: boolean
   creadoEn?: boolean
   eliminadoEn?: boolean
 }, ExtArgs["result"]["user"]>
@@ -800,11 +839,12 @@ export type UserSelectScalar = {
   rol?: boolean
   fotoPerfilUrl?: boolean
   tema?: boolean
+  versionSesion?: boolean
   creadoEn?: boolean
   eliminadoEn?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "username" | "email" | "metodoAutenticacion" | "password" | "googleId" | "rol" | "fotoPerfilUrl" | "tema" | "creadoEn" | "eliminadoEn", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "username" | "email" | "metodoAutenticacion" | "password" | "googleId" | "rol" | "fotoPerfilUrl" | "tema" | "versionSesion" | "creadoEn" | "eliminadoEn", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   favoritos?: boolean | Prisma.User$favoritosArgs<ExtArgs>
   versionesCreadas?: boolean | Prisma.User$versionesCreadasArgs<ExtArgs>
@@ -829,6 +869,10 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     rol: $Enums.Rol
     fotoPerfilUrl: string | null
     tema: string | null
+    /**
+     * Viaja en los tokens: al aumentarla, las demás sesiones dejan de valer.
+     */
+    versionSesion: number
     creadoEn: Date
     eliminadoEn: Date | null
   }, ExtArgs["result"]["user"]>
@@ -1265,6 +1309,7 @@ export interface UserFieldRefs {
   readonly rol: Prisma.FieldRef<"User", 'Rol'>
   readonly fotoPerfilUrl: Prisma.FieldRef<"User", 'String'>
   readonly tema: Prisma.FieldRef<"User", 'String'>
+  readonly versionSesion: Prisma.FieldRef<"User", 'Int'>
   readonly creadoEn: Prisma.FieldRef<"User", 'DateTime'>
   readonly eliminadoEn: Prisma.FieldRef<"User", 'DateTime'>
 }

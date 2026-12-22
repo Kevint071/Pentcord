@@ -83,6 +83,7 @@ export const UserScalarFieldEnum = {
   rol: 'rol',
   fotoPerfilUrl: 'fotoPerfilUrl',
   tema: 'tema',
+  versionSesion: 'versionSesion',
   creadoEn: 'creadoEn',
   eliminadoEn: 'eliminadoEn'
 } as const
@@ -94,6 +95,7 @@ export const CancionScalarFieldEnum = {
   id: 'id',
   titulo: 'titulo',
   artista: 'artista',
+  busqueda: 'busqueda',
   estado: 'estado',
   creadoEn: 'creadoEn',
   eliminadoEn: 'eliminadoEn'
@@ -107,10 +109,14 @@ export const VersionScalarFieldEnum = {
   cancionId: 'cancionId',
   autorId: 'autorId',
   tonoOriginal: 'tonoOriginal',
+  menor: 'menor',
   contenidoChordpro: 'contenidoChordpro',
+  nota: 'nota',
   estado: 'estado',
   creadoEn: 'creadoEn',
   revisadoEn: 'revisadoEn',
+  motivoRechazo: 'motivoRechazo',
+  eliminacionSolicitadaEn: 'eliminacionSolicitadaEn',
   eliminadoEn: 'eliminadoEn'
 } as const
 

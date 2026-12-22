@@ -43,10 +43,14 @@ export type VersionMinAggregateOutputType = {
   cancionId: number | null
   autorId: number | null
   tonoOriginal: string | null
+  menor: boolean | null
   contenidoChordpro: string | null
+  nota: string | null
   estado: $Enums.Estado | null
   creadoEn: Date | null
   revisadoEn: Date | null
+  motivoRechazo: string | null
+  eliminacionSolicitadaEn: Date | null
   eliminadoEn: Date | null
 }
 
@@ -55,10 +59,14 @@ export type VersionMaxAggregateOutputType = {
   cancionId: number | null
   autorId: number | null
   tonoOriginal: string | null
+  menor: boolean | null
   contenidoChordpro: string | null
+  nota: string | null
   estado: $Enums.Estado | null
   creadoEn: Date | null
   revisadoEn: Date | null
+  motivoRechazo: string | null
+  eliminacionSolicitadaEn: Date | null
   eliminadoEn: Date | null
 }
 
@@ -67,10 +75,14 @@ export type VersionCountAggregateOutputType = {
   cancionId: number
   autorId: number
   tonoOriginal: number
+  menor: number
   contenidoChordpro: number
+  nota: number
   estado: number
   creadoEn: number
   revisadoEn: number
+  motivoRechazo: number
+  eliminacionSolicitadaEn: number
   eliminadoEn: number
   _all: number
 }
@@ -93,10 +105,14 @@ export type VersionMinAggregateInputType = {
   cancionId?: true
   autorId?: true
   tonoOriginal?: true
+  menor?: true
   contenidoChordpro?: true
+  nota?: true
   estado?: true
   creadoEn?: true
   revisadoEn?: true
+  motivoRechazo?: true
+  eliminacionSolicitadaEn?: true
   eliminadoEn?: true
 }
 
@@ -105,10 +121,14 @@ export type VersionMaxAggregateInputType = {
   cancionId?: true
   autorId?: true
   tonoOriginal?: true
+  menor?: true
   contenidoChordpro?: true
+  nota?: true
   estado?: true
   creadoEn?: true
   revisadoEn?: true
+  motivoRechazo?: true
+  eliminacionSolicitadaEn?: true
   eliminadoEn?: true
 }
 
@@ -117,10 +137,14 @@ export type VersionCountAggregateInputType = {
   cancionId?: true
   autorId?: true
   tonoOriginal?: true
+  menor?: true
   contenidoChordpro?: true
+  nota?: true
   estado?: true
   creadoEn?: true
   revisadoEn?: true
+  motivoRechazo?: true
+  eliminacionSolicitadaEn?: true
   eliminadoEn?: true
   _all?: true
 }
@@ -216,10 +240,14 @@ export type VersionGroupByOutputType = {
   cancionId: number
   autorId: number
   tonoOriginal: string
+  menor: boolean
   contenidoChordpro: string
+  nota: string | null
   estado: $Enums.Estado
   creadoEn: Date
   revisadoEn: Date | null
+  motivoRechazo: string | null
+  eliminacionSolicitadaEn: Date | null
   eliminadoEn: Date | null
   _count: VersionCountAggregateOutputType | null
   _avg: VersionAvgAggregateOutputType | null
@@ -251,10 +279,14 @@ export type VersionWhereInput = {
   cancionId?: Prisma.IntFilter<"Version"> | number
   autorId?: Prisma.IntFilter<"Version"> | number
   tonoOriginal?: Prisma.StringFilter<"Version"> | string
+  menor?: Prisma.BoolFilter<"Version"> | boolean
   contenidoChordpro?: Prisma.StringFilter<"Version"> | string
+  nota?: Prisma.StringNullableFilter<"Version"> | string | null
   estado?: Prisma.EnumEstadoFilter<"Version"> | $Enums.Estado
   creadoEn?: Prisma.DateTimeFilter<"Version"> | Date | string
   revisadoEn?: Prisma.DateTimeNullableFilter<"Version"> | Date | string | null
+  motivoRechazo?: Prisma.StringNullableFilter<"Version"> | string | null
+  eliminacionSolicitadaEn?: Prisma.DateTimeNullableFilter<"Version"> | Date | string | null
   eliminadoEn?: Prisma.DateTimeNullableFilter<"Version"> | Date | string | null
   favoritos?: Prisma.FavoritoListRelationFilter
   autor?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -266,10 +298,14 @@ export type VersionOrderByWithRelationInput = {
   cancionId?: Prisma.SortOrder
   autorId?: Prisma.SortOrder
   tonoOriginal?: Prisma.SortOrder
+  menor?: Prisma.SortOrder
   contenidoChordpro?: Prisma.SortOrder
+  nota?: Prisma.SortOrderInput | Prisma.SortOrder
   estado?: Prisma.SortOrder
   creadoEn?: Prisma.SortOrder
   revisadoEn?: Prisma.SortOrderInput | Prisma.SortOrder
+  motivoRechazo?: Prisma.SortOrderInput | Prisma.SortOrder
+  eliminacionSolicitadaEn?: Prisma.SortOrderInput | Prisma.SortOrder
   eliminadoEn?: Prisma.SortOrderInput | Prisma.SortOrder
   favoritos?: Prisma.FavoritoOrderByRelationAggregateInput
   autor?: Prisma.UserOrderByWithRelationInput
@@ -284,10 +320,14 @@ export type VersionWhereUniqueInput = Prisma.AtLeast<{
   cancionId?: Prisma.IntFilter<"Version"> | number
   autorId?: Prisma.IntFilter<"Version"> | number
   tonoOriginal?: Prisma.StringFilter<"Version"> | string
+  menor?: Prisma.BoolFilter<"Version"> | boolean
   contenidoChordpro?: Prisma.StringFilter<"Version"> | string
+  nota?: Prisma.StringNullableFilter<"Version"> | string | null
   estado?: Prisma.EnumEstadoFilter<"Version"> | $Enums.Estado
   creadoEn?: Prisma.DateTimeFilter<"Version"> | Date | string
   revisadoEn?: Prisma.DateTimeNullableFilter<"Version"> | Date | string | null
+  motivoRechazo?: Prisma.StringNullableFilter<"Version"> | string | null
+  eliminacionSolicitadaEn?: Prisma.DateTimeNullableFilter<"Version"> | Date | string | null
   eliminadoEn?: Prisma.DateTimeNullableFilter<"Version"> | Date | string | null
   favoritos?: Prisma.FavoritoListRelationFilter
   autor?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -299,10 +339,14 @@ export type VersionOrderByWithAggregationInput = {
   cancionId?: Prisma.SortOrder
   autorId?: Prisma.SortOrder
   tonoOriginal?: Prisma.SortOrder
+  menor?: Prisma.SortOrder
   contenidoChordpro?: Prisma.SortOrder
+  nota?: Prisma.SortOrderInput | Prisma.SortOrder
   estado?: Prisma.SortOrder
   creadoEn?: Prisma.SortOrder
   revisadoEn?: Prisma.SortOrderInput | Prisma.SortOrder
+  motivoRechazo?: Prisma.SortOrderInput | Prisma.SortOrder
+  eliminacionSolicitadaEn?: Prisma.SortOrderInput | Prisma.SortOrder
   eliminadoEn?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.VersionCountOrderByAggregateInput
   _avg?: Prisma.VersionAvgOrderByAggregateInput
@@ -319,19 +363,27 @@ export type VersionScalarWhereWithAggregatesInput = {
   cancionId?: Prisma.IntWithAggregatesFilter<"Version"> | number
   autorId?: Prisma.IntWithAggregatesFilter<"Version"> | number
   tonoOriginal?: Prisma.StringWithAggregatesFilter<"Version"> | string
+  menor?: Prisma.BoolWithAggregatesFilter<"Version"> | boolean
   contenidoChordpro?: Prisma.StringWithAggregatesFilter<"Version"> | string
+  nota?: Prisma.StringNullableWithAggregatesFilter<"Version"> | string | null
   estado?: Prisma.EnumEstadoWithAggregatesFilter<"Version"> | $Enums.Estado
   creadoEn?: Prisma.DateTimeWithAggregatesFilter<"Version"> | Date | string
   revisadoEn?: Prisma.DateTimeNullableWithAggregatesFilter<"Version"> | Date | string | null
+  motivoRechazo?: Prisma.StringNullableWithAggregatesFilter<"Version"> | string | null
+  eliminacionSolicitadaEn?: Prisma.DateTimeNullableWithAggregatesFilter<"Version"> | Date | string | null
   eliminadoEn?: Prisma.DateTimeNullableWithAggregatesFilter<"Version"> | Date | string | null
 }
 
 export type VersionCreateInput = {
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
   favoritos?: Prisma.FavoritoCreateNestedManyWithoutVersionInput
   autor: Prisma.UserCreateNestedOneWithoutVersionesCreadasInput
@@ -343,20 +395,28 @@ export type VersionUncheckedCreateInput = {
   cancionId: number
   autorId: number
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
   favoritos?: Prisma.FavoritoUncheckedCreateNestedManyWithoutVersionInput
 }
 
 export type VersionUpdateInput = {
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   favoritos?: Prisma.FavoritoUpdateManyWithoutVersionNestedInput
   autor?: Prisma.UserUpdateOneRequiredWithoutVersionesCreadasNestedInput
@@ -368,10 +428,14 @@ export type VersionUncheckedUpdateInput = {
   cancionId?: Prisma.IntFieldUpdateOperationsInput | number
   autorId?: Prisma.IntFieldUpdateOperationsInput | number
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   favoritos?: Prisma.FavoritoUncheckedUpdateManyWithoutVersionNestedInput
 }
@@ -381,19 +445,27 @@ export type VersionCreateManyInput = {
   cancionId: number
   autorId: number
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
 }
 
 export type VersionUpdateManyMutationInput = {
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
@@ -402,10 +474,14 @@ export type VersionUncheckedUpdateManyInput = {
   cancionId?: Prisma.IntFieldUpdateOperationsInput | number
   autorId?: Prisma.IntFieldUpdateOperationsInput | number
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
@@ -424,10 +500,14 @@ export type VersionCountOrderByAggregateInput = {
   cancionId?: Prisma.SortOrder
   autorId?: Prisma.SortOrder
   tonoOriginal?: Prisma.SortOrder
+  menor?: Prisma.SortOrder
   contenidoChordpro?: Prisma.SortOrder
+  nota?: Prisma.SortOrder
   estado?: Prisma.SortOrder
   creadoEn?: Prisma.SortOrder
   revisadoEn?: Prisma.SortOrder
+  motivoRechazo?: Prisma.SortOrder
+  eliminacionSolicitadaEn?: Prisma.SortOrder
   eliminadoEn?: Prisma.SortOrder
 }
 
@@ -442,10 +522,14 @@ export type VersionMaxOrderByAggregateInput = {
   cancionId?: Prisma.SortOrder
   autorId?: Prisma.SortOrder
   tonoOriginal?: Prisma.SortOrder
+  menor?: Prisma.SortOrder
   contenidoChordpro?: Prisma.SortOrder
+  nota?: Prisma.SortOrder
   estado?: Prisma.SortOrder
   creadoEn?: Prisma.SortOrder
   revisadoEn?: Prisma.SortOrder
+  motivoRechazo?: Prisma.SortOrder
+  eliminacionSolicitadaEn?: Prisma.SortOrder
   eliminadoEn?: Prisma.SortOrder
 }
 
@@ -454,10 +538,14 @@ export type VersionMinOrderByAggregateInput = {
   cancionId?: Prisma.SortOrder
   autorId?: Prisma.SortOrder
   tonoOriginal?: Prisma.SortOrder
+  menor?: Prisma.SortOrder
   contenidoChordpro?: Prisma.SortOrder
+  nota?: Prisma.SortOrder
   estado?: Prisma.SortOrder
   creadoEn?: Prisma.SortOrder
   revisadoEn?: Prisma.SortOrder
+  motivoRechazo?: Prisma.SortOrder
+  eliminacionSolicitadaEn?: Prisma.SortOrder
   eliminadoEn?: Prisma.SortOrder
 }
 
@@ -556,6 +644,10 @@ export type VersionUncheckedUpdateManyWithoutCancionNestedInput = {
   deleteMany?: Prisma.VersionScalarWhereInput | Prisma.VersionScalarWhereInput[]
 }
 
+export type BoolFieldUpdateOperationsInput = {
+  set?: boolean
+}
+
 export type VersionCreateNestedOneWithoutFavoritosInput = {
   create?: Prisma.XOR<Prisma.VersionCreateWithoutFavoritosInput, Prisma.VersionUncheckedCreateWithoutFavoritosInput>
   connectOrCreate?: Prisma.VersionCreateOrConnectWithoutFavoritosInput
@@ -572,10 +664,14 @@ export type VersionUpdateOneRequiredWithoutFavoritosNestedInput = {
 
 export type VersionCreateWithoutAutorInput = {
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
   favoritos?: Prisma.FavoritoCreateNestedManyWithoutVersionInput
   cancion: Prisma.CancionCreateNestedOneWithoutVersionesInput
@@ -585,10 +681,14 @@ export type VersionUncheckedCreateWithoutAutorInput = {
   id?: number
   cancionId: number
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
   favoritos?: Prisma.FavoritoUncheckedCreateNestedManyWithoutVersionInput
 }
@@ -627,19 +727,27 @@ export type VersionScalarWhereInput = {
   cancionId?: Prisma.IntFilter<"Version"> | number
   autorId?: Prisma.IntFilter<"Version"> | number
   tonoOriginal?: Prisma.StringFilter<"Version"> | string
+  menor?: Prisma.BoolFilter<"Version"> | boolean
   contenidoChordpro?: Prisma.StringFilter<"Version"> | string
+  nota?: Prisma.StringNullableFilter<"Version"> | string | null
   estado?: Prisma.EnumEstadoFilter<"Version"> | $Enums.Estado
   creadoEn?: Prisma.DateTimeFilter<"Version"> | Date | string
   revisadoEn?: Prisma.DateTimeNullableFilter<"Version"> | Date | string | null
+  motivoRechazo?: Prisma.StringNullableFilter<"Version"> | string | null
+  eliminacionSolicitadaEn?: Prisma.DateTimeNullableFilter<"Version"> | Date | string | null
   eliminadoEn?: Prisma.DateTimeNullableFilter<"Version"> | Date | string | null
 }
 
 export type VersionCreateWithoutCancionInput = {
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
   favoritos?: Prisma.FavoritoCreateNestedManyWithoutVersionInput
   autor: Prisma.UserCreateNestedOneWithoutVersionesCreadasInput
@@ -649,10 +757,14 @@ export type VersionUncheckedCreateWithoutCancionInput = {
   id?: number
   autorId: number
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
   favoritos?: Prisma.FavoritoUncheckedCreateNestedManyWithoutVersionInput
 }
@@ -685,10 +797,14 @@ export type VersionUpdateManyWithWhereWithoutCancionInput = {
 
 export type VersionCreateWithoutFavoritosInput = {
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
   autor: Prisma.UserCreateNestedOneWithoutVersionesCreadasInput
   cancion: Prisma.CancionCreateNestedOneWithoutVersionesInput
@@ -699,10 +815,14 @@ export type VersionUncheckedCreateWithoutFavoritosInput = {
   cancionId: number
   autorId: number
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
 }
 
@@ -724,10 +844,14 @@ export type VersionUpdateToOneWithWhereWithoutFavoritosInput = {
 
 export type VersionUpdateWithoutFavoritosInput = {
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   autor?: Prisma.UserUpdateOneRequiredWithoutVersionesCreadasNestedInput
   cancion?: Prisma.CancionUpdateOneRequiredWithoutVersionesNestedInput
@@ -738,10 +862,14 @@ export type VersionUncheckedUpdateWithoutFavoritosInput = {
   cancionId?: Prisma.IntFieldUpdateOperationsInput | number
   autorId?: Prisma.IntFieldUpdateOperationsInput | number
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
@@ -749,19 +877,27 @@ export type VersionCreateManyAutorInput = {
   id?: number
   cancionId: number
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
 }
 
 export type VersionUpdateWithoutAutorInput = {
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   favoritos?: Prisma.FavoritoUpdateManyWithoutVersionNestedInput
   cancion?: Prisma.CancionUpdateOneRequiredWithoutVersionesNestedInput
@@ -771,10 +907,14 @@ export type VersionUncheckedUpdateWithoutAutorInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   cancionId?: Prisma.IntFieldUpdateOperationsInput | number
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   favoritos?: Prisma.FavoritoUncheckedUpdateManyWithoutVersionNestedInput
 }
@@ -783,10 +923,14 @@ export type VersionUncheckedUpdateManyWithoutAutorInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   cancionId?: Prisma.IntFieldUpdateOperationsInput | number
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
@@ -794,19 +938,27 @@ export type VersionCreateManyCancionInput = {
   id?: number
   autorId: number
   tonoOriginal: string
+  menor?: boolean
   contenidoChordpro: string
+  nota?: string | null
   estado?: $Enums.Estado
   creadoEn?: Date | string
   revisadoEn?: Date | string | null
+  motivoRechazo?: string | null
+  eliminacionSolicitadaEn?: Date | string | null
   eliminadoEn?: Date | string | null
 }
 
 export type VersionUpdateWithoutCancionInput = {
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   favoritos?: Prisma.FavoritoUpdateManyWithoutVersionNestedInput
   autor?: Prisma.UserUpdateOneRequiredWithoutVersionesCreadasNestedInput
@@ -816,10 +968,14 @@ export type VersionUncheckedUpdateWithoutCancionInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   autorId?: Prisma.IntFieldUpdateOperationsInput | number
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   favoritos?: Prisma.FavoritoUncheckedUpdateManyWithoutVersionNestedInput
 }
@@ -828,10 +984,14 @@ export type VersionUncheckedUpdateManyWithoutCancionInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   autorId?: Prisma.IntFieldUpdateOperationsInput | number
   tonoOriginal?: Prisma.StringFieldUpdateOperationsInput | string
+  menor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   contenidoChordpro?: Prisma.StringFieldUpdateOperationsInput | string
+  nota?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   estado?: Prisma.EnumEstadoFieldUpdateOperationsInput | $Enums.Estado
   creadoEn?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   revisadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  motivoRechazo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  eliminacionSolicitadaEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   eliminadoEn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
@@ -871,10 +1031,14 @@ export type VersionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   cancionId?: boolean
   autorId?: boolean
   tonoOriginal?: boolean
+  menor?: boolean
   contenidoChordpro?: boolean
+  nota?: boolean
   estado?: boolean
   creadoEn?: boolean
   revisadoEn?: boolean
+  motivoRechazo?: boolean
+  eliminacionSolicitadaEn?: boolean
   eliminadoEn?: boolean
   favoritos?: boolean | Prisma.Version$favoritosArgs<ExtArgs>
   autor?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -887,10 +1051,14 @@ export type VersionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   cancionId?: boolean
   autorId?: boolean
   tonoOriginal?: boolean
+  menor?: boolean
   contenidoChordpro?: boolean
+  nota?: boolean
   estado?: boolean
   creadoEn?: boolean
   revisadoEn?: boolean
+  motivoRechazo?: boolean
+  eliminacionSolicitadaEn?: boolean
   eliminadoEn?: boolean
   autor?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   cancion?: boolean | Prisma.CancionDefaultArgs<ExtArgs>
@@ -901,10 +1069,14 @@ export type VersionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   cancionId?: boolean
   autorId?: boolean
   tonoOriginal?: boolean
+  menor?: boolean
   contenidoChordpro?: boolean
+  nota?: boolean
   estado?: boolean
   creadoEn?: boolean
   revisadoEn?: boolean
+  motivoRechazo?: boolean
+  eliminacionSolicitadaEn?: boolean
   eliminadoEn?: boolean
   autor?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   cancion?: boolean | Prisma.CancionDefaultArgs<ExtArgs>
@@ -915,14 +1087,18 @@ export type VersionSelectScalar = {
   cancionId?: boolean
   autorId?: boolean
   tonoOriginal?: boolean
+  menor?: boolean
   contenidoChordpro?: boolean
+  nota?: boolean
   estado?: boolean
   creadoEn?: boolean
   revisadoEn?: boolean
+  motivoRechazo?: boolean
+  eliminacionSolicitadaEn?: boolean
   eliminadoEn?: boolean
 }
 
-export type VersionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "cancionId" | "autorId" | "tonoOriginal" | "contenidoChordpro" | "estado" | "creadoEn" | "revisadoEn" | "eliminadoEn", ExtArgs["result"]["version"]>
+export type VersionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "cancionId" | "autorId" | "tonoOriginal" | "menor" | "contenidoChordpro" | "nota" | "estado" | "creadoEn" | "revisadoEn" | "motivoRechazo" | "eliminacionSolicitadaEn" | "eliminadoEn", ExtArgs["result"]["version"]>
 export type VersionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   favoritos?: boolean | Prisma.Version$favoritosArgs<ExtArgs>
   autor?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -950,10 +1126,23 @@ export type $VersionPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     cancionId: number
     autorId: number
     tonoOriginal: string
+    /**
+     * El tono original es menor: `tonoOriginal` guarda solo la tónica.
+     */
+    menor: boolean
     contenidoChordpro: string
+    /**
+     * Lo que distingue a esta versión: «acústica», «en vivo».
+     */
+    nota: string | null
     estado: $Enums.Estado
     creadoEn: Date
     revisadoEn: Date | null
+    motivoRechazo: string | null
+    /**
+     * Su autor pidió eliminarla y ningún administrador ha decidido todavía.
+     */
+    eliminacionSolicitadaEn: Date | null
     eliminadoEn: Date | null
   }, ExtArgs["result"]["version"]>
   composites: {}
@@ -1385,10 +1574,14 @@ export interface VersionFieldRefs {
   readonly cancionId: Prisma.FieldRef<"Version", 'Int'>
   readonly autorId: Prisma.FieldRef<"Version", 'Int'>
   readonly tonoOriginal: Prisma.FieldRef<"Version", 'String'>
+  readonly menor: Prisma.FieldRef<"Version", 'Boolean'>
   readonly contenidoChordpro: Prisma.FieldRef<"Version", 'String'>
+  readonly nota: Prisma.FieldRef<"Version", 'String'>
   readonly estado: Prisma.FieldRef<"Version", 'Estado'>
   readonly creadoEn: Prisma.FieldRef<"Version", 'DateTime'>
   readonly revisadoEn: Prisma.FieldRef<"Version", 'DateTime'>
+  readonly motivoRechazo: Prisma.FieldRef<"Version", 'String'>
+  readonly eliminacionSolicitadaEn: Prisma.FieldRef<"Version", 'DateTime'>
   readonly eliminadoEn: Prisma.FieldRef<"Version", 'DateTime'>
 }
     
