@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { mensajeDeError, pedirApi } from "@/lib/api/cliente";
+import { recordar } from "@/lib/recuerdo";
 import { EstadoVacio } from "@/components/ui/EstadoVacio";
 import { Aviso } from "@/components/ui/Aviso";
+import { Conmutador } from "@/components/ui/Conmutador";
+import { CLAVE_DE_BUSQUEDA } from "./EnlaceABuscar";
 import {
   Contenedor,
   Portada,
@@ -20,8 +23,8 @@ import {
  * navegador funciona, un resultado se puede compartir, y al volver de una
  * canción la búsqueda sigue donde estaba.
  *
- * `autoresSugeridos` (lo que ya devuelve `GET /canciones` cuando no se filtra
- * por autor) se usa como fichas para acotar: en un teléfono es más útil que un
+ * `autoresSugeridos` (los artistas de una búsqueda que aún no está acotada a
+ * uno) se usa como fichas para acotar: en un teléfono es más útil que un
  * desplegable de autocompletado, y resuelve el caso real de dos canciones con
  * el mismo título de artistas distintos.
  */
@@ -46,6 +49,8 @@ type Resultado = {
   error?: string;
 };
 
+type Orden = "alfabetico" | "recientes";
+
 const RETARDO_DE_TECLEO = 350;
 
 export function Buscador() {
@@ -55,6 +60,14 @@ export function Buscador() {
   const termino = parametros.get("q") ?? "";
   const autor = parametros.get("autor") ?? "";
   const pagina = Number(parametros.get("page") ?? "1") || 1;
+  const orden: Orden =
+    parametros.get("orden") === "recientes" ? "recientes" : "alfabetico";
+
+  // Para que «← Buscar» devuelva aquí desde una canción o una versión.
+  const consulta = parametros.toString();
+  useEffect(() => {
+    recordar(CLAVE_DE_BUSQUEDA, consulta || null, "sessionStorage");
+  }, [consulta]);
 
   const [textoEscrito, setTextoEscrito] = useState(termino);
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -69,7 +82,12 @@ export function Buscador() {
   }
 
   const irA = useCallback(
-    (siguiente: { q?: string; autor?: string; page?: number }) => {
+    (
+      siguiente: { q?: string; autor?: string; page?: number; orden?: Orden },
+      // Teclear reemplaza la entrada del historial; pasar de página crea una,
+      // para que "atrás" vuelva a la anterior.
+      navegar: "replace" | "push" = "replace",
+    ) => {
       const query = new URLSearchParams();
       const q = siguiente.q ?? termino;
       const a = siguiente.autor ?? autor;
@@ -78,13 +96,16 @@ export function Buscador() {
       if (q) query.set("q", q);
       if (a) query.set("autor", a);
       if (p > 1) query.set("page", String(p));
+      if ((siguiente.orden ?? orden) === "recientes") {
+        query.set("orden", "recientes");
+      }
 
       const cadena = query.toString();
-      router.replace(cadena ? `/buscar?${cadena}` : "/buscar", {
+      router[navegar](cadena ? `/buscar?${cadena}` : "/buscar", {
         scroll: false,
       });
     },
-    [router, termino, autor],
+    [router, termino, autor, orden],
   );
 
   // Rebote del tecleo: una petición cuando el usuario para, no una por letra.
@@ -98,7 +119,7 @@ export function Buscador() {
   }, [textoEscrito, termino, irA]);
 
   const hayBusqueda = termino !== "" || autor !== "";
-  const clave = `${termino}|${autor}|${pagina}`;
+  const clave = `${termino}|${autor}|${pagina}|${orden}`;
 
   // Solo la última búsqueda pintada gana, aunque llegue antes una anterior.
   const peticion = useRef(0);
@@ -114,6 +135,7 @@ export function Buscador() {
         titulo: termino || undefined,
         autor: autor || undefined,
         page: pagina,
+        orden: orden === "recientes" ? orden : undefined,
         limit: 9,
       },
     })
@@ -125,7 +147,7 @@ export function Buscador() {
           setResultado({ clave, error: mensajeDeError(causa) });
         }
       });
-  }, [clave, termino, autor, pagina]);
+  }, [clave, termino, autor, pagina, orden]);
 
   // Lo recibido solo se pinta si corresponde a la búsqueda actual: así no se
   // enseñan por un instante los resultados de la búsqueda anterior.
@@ -215,11 +237,22 @@ export function Buscador() {
             )
           ) : respuesta ? (
             <>
-              <p className="mb-1 font-mono text-[0.8125rem] text-tinta-suave">
-                {hayBusqueda ? null : "Todo el catálogo · "}
-                {respuesta.pagination.total}{" "}
-                {respuesta.pagination.total === 1 ? "canción" : "canciones"}
-              </p>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-[0.8125rem] text-tinta-suave">
+                  {hayBusqueda ? null : "Todo el catálogo · "}
+                  {respuesta.pagination.total}{" "}
+                  {respuesta.pagination.total === 1 ? "canción" : "canciones"}
+                </p>
+                <Conmutador<Orden>
+                  etiqueta="Ordenar"
+                  opciones={[
+                    { valor: "alfabetico", etiqueta: "A–Z" },
+                    { valor: "recientes", etiqueta: "Recién añadidas" },
+                  ]}
+                  valor={orden}
+                  onCambiar={(valor) => irA({ orden: valor })}
+                />
+              </div>
 
               <ul className="divide-y divide-pauta">
                 {respuesta.data.map((cancion) => (
@@ -230,7 +263,7 @@ export function Buscador() {
               <Paginacion
                 pagina={respuesta.pagination.page}
                 total={respuesta.pagination.totalPages}
-                onIr={(destino) => irA({ page: destino })}
+                onIr={(destino) => irA({ page: destino }, "push")}
               />
             </>
           ) : null}

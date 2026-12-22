@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const getUserFromTokenMock = vi.fn();
 const transactionMock = vi.fn();
+const findManyMock = vi.fn();
+const groupByMock = vi.fn();
 
 vi.mock("@/lib/getUserFromToken", () => ({
   getUserFromToken: (...args: unknown[]) => getUserFromTokenMock(...args),
@@ -10,11 +12,15 @@ vi.mock("@/lib/getUserFromToken", () => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     $transaction: (...args: unknown[]) => transactionMock(...args),
-    cancion: { findMany: vi.fn(), count: vi.fn() },
+    cancion: {
+      findMany: (...args: unknown[]) => findManyMock(...args),
+      count: vi.fn().mockResolvedValue(0),
+      groupBy: (...args: unknown[]) => groupByMock(...args),
+    },
   },
 }));
 
-const { POST } = await import("@/app/api/v1/canciones/route");
+const { GET, POST } = await import("@/app/api/v1/canciones/route");
 
 function crearRequest(body: unknown) {
   return new Request("http://localhost/api/v1/canciones", {
@@ -23,6 +29,46 @@ function crearRequest(body: unknown) {
     body: JSON.stringify(body),
   });
 }
+
+describe("GET /api/v1/canciones", () => {
+  beforeEach(() => {
+    findManyMock.mockReset().mockResolvedValue([]);
+    groupByMock.mockReset().mockResolvedValue([{ artista: "Aute" }]);
+  });
+
+  const buscar = async (consulta: string) => {
+    const response = await GET(
+      new Request(`http://localhost/api/v1/canciones?${consulta}`),
+    );
+    return { status: response.status, body: await response.json() };
+  };
+
+  it("busca sin tildes, y solo entre canciones con algo publicado", async () => {
+    const { body } = await buscar("titulo=CANCI%C3%93N&autor=Aute");
+
+    expect(findManyMock.mock.calls[0][0].where).toEqual({
+      eliminadoEn: null,
+      versiones: { some: { estado: "verificada", eliminadoEn: null } },
+      busqueda: { contains: "cancion" },
+      artista: "Aute",
+    });
+    expect(body.autoresSugeridos).toEqual([]);
+  });
+
+  it("sugiere artistas al buscar un título, no al hojear el catálogo", async () => {
+    expect((await buscar("titulo=sol")).body.autoresSugeridos).toEqual(["Aute"]);
+    expect((await buscar("")).body.autoresSugeridos).toEqual([]);
+  });
+
+  it.each([
+    ["limit=abc&page=abc", 0, 9],
+    ["limit=9999&page=2", 50, 50],
+    ["limit=-3&page=0", 0, 1],
+  ])("con %s no falla ni se sale del máximo", async (consulta, skip, take) => {
+    expect((await buscar(consulta)).status).toBe(200);
+    expect(findManyMock.mock.calls[0][0]).toMatchObject({ skip, take });
+  });
+});
 
 describe("POST /api/v1/canciones", () => {
   beforeEach(() => {

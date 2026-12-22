@@ -2,13 +2,16 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Buscar from "@/app/buscar/page";
+import { EnlaceABuscar } from "@/components/buscador/EnlaceABuscar";
 
 const reemplazar = vi.hoisted(() => vi.fn());
+const empujar = vi.hoisted(() => vi.fn());
+const consulta = vi.hoisted(() => ({ valor: "" }));
 const pedirApiMock = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: reemplazar, push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ replace: reemplazar, push: empujar }),
+  useSearchParams: () => new URLSearchParams(consulta.valor),
   usePathname: () => "/buscar",
 }));
 
@@ -33,6 +36,8 @@ function respuesta(canciones: { id: number; titulo: string; artista: string }[])
 
 beforeEach(() => {
   reemplazar.mockClear();
+  empujar.mockClear();
+  consulta.valor = "";
   pedirApiMock.mockReset();
   pedirApiMock.mockResolvedValue(respuesta([]));
 });
@@ -101,4 +106,31 @@ test("el término buscado se escribe en la URL de /buscar", async () => {
   expect(reemplazar).toHaveBeenCalledWith("/buscar?q=valle", {
     scroll: false,
   });
+});
+
+test("pasar de página deja historial y conserva la búsqueda y el orden", async () => {
+  const usuario = userEvent.setup();
+  consulta.valor = "q=sol&orden=recientes";
+  pedirApiMock.mockResolvedValue({
+    data: [{ id: 1, titulo: "Sol", artista: "Aute" }],
+    pagination: { total: 20, page: 1, limit: 9, totalPages: 3 },
+  });
+  render(<Buscar />);
+
+  await usuario.click(await screen.findByRole("button", { name: "Siguiente" }));
+
+  expect(empujar).toHaveBeenCalledWith("/buscar?q=sol&page=2&orden=recientes", {
+    scroll: false,
+  });
+});
+
+test("«← Buscar» vuelve a la última búsqueda", () => {
+  consulta.valor = "q=sol&page=2";
+  render(<Buscar />);
+  render(<EnlaceABuscar />);
+
+  expect(screen.getByRole("link", { name: /Buscar/ })).toHaveAttribute(
+    "href",
+    "/buscar?q=sol&page=2",
+  );
 });

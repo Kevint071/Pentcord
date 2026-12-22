@@ -7,66 +7,57 @@ import { normalizarBusqueda } from "@/lib/normalizarBusqueda";
 import { exigirUsuario } from "@/lib/permisos";
 import { prisma } from "@/lib/prisma";
 
+const MAXIMO_POR_PAGINA = 50;
+const MAXIMO_DE_SUGERENCIAS = 6;
+
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-
-  // Extraer parámetros
-  const searchVariable = searchParams.get("titulo")?.trim();
-  const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-  const limit = Math.max(1, parseInt(searchParams.get("limit") || "9", 10));
-  const skip = (page - 1) * limit;
-
   try {
-    // Buscar en título o artista
-    const whereCondition: Prisma.CancionWhereInput = searchVariable
-      ? {
-          OR: [
-            {
-              titulo: {
-                contains: searchVariable,
-                mode: "insensitive",
-              },
-            },
-            {
-              artista: {
-                contains: searchVariable,
-                mode: "insensitive",
-              },
-            },
-          ],
-        }
-      : {};
+    const { searchParams } = new URL(request.url);
+    const termino = normalizarBusqueda(searchParams.get("titulo")?.trim() ?? "");
+    const autor = searchParams.get("autor")?.trim();
+    const page = leerEntero(searchParams.get("page"), 1, 100_000);
+    const limit = leerEntero(searchParams.get("limit"), 9, MAXIMO_POR_PAGINA);
 
-    // Consulta paralela: datos y totalizador
-    const [canciones, total] = await Promise.all([
+    const where: Prisma.CancionWhereInput = {
+      eliminadoEn: null,
+      // Sin una versión verificada no hay nada que abrir, y su título no lo ha
+      // revisado nadie.
+      versiones: { some: { estado: "verificada", eliminadoEn: null } },
+      ...(termino ? { busqueda: { contains: termino } } : {}),
+      ...(autor ? { artista: autor } : {}),
+    };
+
+    const [canciones, total, artistas] = await Promise.all([
       prisma.cancion.findMany({
-        where: whereCondition,
-        skip,
+        where,
+        select: { id: true, titulo: true, artista: true },
+        skip: (page - 1) * limit,
         take: limit,
-        orderBy: {
-          titulo: "asc",
-        },
+        // El id desempata: sin él, una canción podría salir en dos páginas.
+        orderBy:
+          searchParams.get("orden") === "recientes"
+            ? [{ creadoEn: "desc" }, { id: "desc" }]
+            : [{ titulo: "asc" }, { id: "asc" }],
       }),
-
-      prisma.cancion.count({
-        where: whereCondition,
-      }),
+      prisma.cancion.count({ where }),
+      // Artistas entre los que acotar una búsqueda que aún no lo está.
+      termino && !autor
+        ? prisma.cancion.groupBy({
+            by: ["artista"],
+            where,
+            orderBy: { artista: "asc" },
+            take: MAXIMO_DE_SUGERENCIAS,
+          })
+        : [],
     ]);
 
     return NextResponse.json({
       data: canciones,
-      pagination: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
+      pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
+      autoresSugeridos: artistas.map(({ artista }) => artista),
     });
   } catch (error) {
-    return NextResponse.json(
-      { error: "Error al obtener el listado de canciones" },
-      { status: 500 },
-    );
+    return toErrorResponse(error);
   }
 }
 
