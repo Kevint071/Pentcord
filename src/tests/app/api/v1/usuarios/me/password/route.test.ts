@@ -13,6 +13,11 @@ vi.mock("@/lib/prisma", () => ({
   prisma: { user: { update: (...args: unknown[]) => updateMock(...args) } },
 }));
 
+const iniciarSesionMock = vi.fn();
+vi.mock("@/lib/tokens", () => ({
+  iniciarSesion: (...args: unknown[]) => iniciarSesionMock(...args),
+}));
+
 vi.mock("bcryptjs", () => ({
   default: {
     compare: (...args: unknown[]) => compareMock(...args),
@@ -92,7 +97,7 @@ describe("PATCH /api/v1/usuarios/me/password", () => {
     expect(updateMock).not.toHaveBeenCalled();
   });
 
-  it("actualiza el hash cuando la contraseña actual es correcta", async () => {
+  it("actualiza el hash, cierra las demás sesiones y conserva esta", async () => {
     getUserFromTokenMock.mockResolvedValue({
       userId: 7,
       userdb: { metodoAutenticacion: "local", password: "hash-viejo" },
@@ -100,7 +105,7 @@ describe("PATCH /api/v1/usuarios/me/password", () => {
     });
     compareMock.mockResolvedValue(true);
     hashMock.mockResolvedValue("hash-nuevo");
-    updateMock.mockResolvedValue({});
+    updateMock.mockResolvedValue({ id: 7, versionSesion: 4 });
 
     const response = await PATCH(
       crearRequest({ passwordActual: "buena", passwordNueva: "unaClave123" }),
@@ -112,7 +117,8 @@ describe("PATCH /api/v1/usuarios/me/password", () => {
     expect(hashMock).toHaveBeenCalledWith("unaClave123", 10);
     expect(updateMock).toHaveBeenCalledWith({
       where: { id: 7 },
-      data: { password: "hash-nuevo" },
+      data: { password: "hash-nuevo", versionSesion: { increment: 1 } },
     });
+    expect(iniciarSesionMock).toHaveBeenCalledWith({ id: 7, versionSesion: 4 });
   });
 });

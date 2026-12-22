@@ -17,7 +17,7 @@ import type { ApiErrorBody, ErrorCode, ErrorDetails } from "@/lib/errors";
 
 export const BASE_API = "/api/v1";
 
-/** Status HTTP → código del catálogo, para los endpoints que todavía no lo usan. */
+/** Status HTTP → código, para los errores que no responde la app (Next, el hosting). */
 const CODIGO_POR_STATUS: Record<number, ErrorCode> = {
   400: "VALIDATION_ERROR",
   401: "UNAUTHENTICATED",
@@ -73,9 +73,8 @@ function esCuerpoDelCatalogo(cuerpo: unknown): cuerpo is ApiErrorBody {
 /**
  * Convierte cualquier cuerpo de error en un `ErrorDeApi`.
  *
- * Hoy conviven tres formas: la del catálogo (`{ error: { code, message } }`),
- * la de `auth/*` (`{ message }`) y la del resto (`{ error: "texto" }`). B.0
- * unifica las dos últimas; mientras tanto se deducen a partir del status.
+ * Toda la API usa la forma del catálogo (`{ error: { code, message } }`). Lo
+ * que no la tenga no lo respondió la app, y se deduce a partir del status.
  */
 function interpretarError(status: number, cuerpo: unknown): ErrorDeApi {
   if (esCuerpoDelCatalogo(cuerpo)) {

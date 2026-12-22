@@ -1,33 +1,24 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { getUserFromToken } from "@/lib/getUserFromToken";
 import { cookies } from "next/headers";
+import { toErrorResponse } from "@/lib/errors";
+import { exigirUsuario } from "@/lib/permisos";
+import { prisma } from "@/lib/prisma";
 
 export async function DELETE(request: Request) {
-  const { userId, error } = await getUserFromToken(request);
+  try {
+    const { userId } = await exigirUsuario(request);
 
-  if (error) {
-    return NextResponse.json(
-      { error: error.message },
-      { status: error.status },
-    );
+    await prisma.user.update({
+      where: { id: userId },
+      data: { eliminadoEn: new Date() },
+    });
+
+    const cookieStore = await cookies();
+    cookieStore.delete({ name: "accesstoken", path: "/" });
+    cookieStore.delete({ name: "refreshToken", path: "/" });
+
+    return NextResponse.json({ message: "Cuenta desactivada correctamente" });
+  } catch (error) {
+    return toErrorResponse(error);
   }
-
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      eliminadoEn: new Date(),
-    },
-  });
-
-  const cookieStore = await cookies();
-
-  // Borra las cookies garantizando coincidencia de opciones
-  cookieStore.delete({ name: "accesstoken" });
-  cookieStore.delete({ name: "refreshtoken" });
-
-  return NextResponse.json(
-    { message: "Cuenta desactivada correctamente" },
-    { status: 200 },
-  );
 }

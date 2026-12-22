@@ -1,20 +1,16 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { getUserFromToken } from "@/lib/getUserFromToken";
+import { leerCuerpo } from "@/lib/entrada";
+import { ApiError, toErrorResponse } from "@/lib/errors";
+import { exigirUsuario } from "@/lib/permisos";
 import { prisma } from "@/lib/prisma";
-import { ApiError, errorResponse, toErrorResponse } from "@/lib/errors";
+import { iniciarSesion } from "@/lib/tokens";
+import { MINIMO_DE_CONTRASENA } from "@/lib/validacion";
 
 export async function PATCH(request: Request) {
-  const { userId, userdb, error } = await getUserFromToken(request);
-  if (error || !userId || !userdb) {
-    return errorResponse(error?.status === 404 ? "NOT_FOUND" : "UNAUTHENTICATED", error?.message);
-  }
-
   try {
-    const { passwordActual, passwordNueva } = (await request.json()) as {
-      passwordActual?: unknown;
-      passwordNueva?: unknown;
-    };
+    const { userId, userdb } = await exigirUsuario(request);
+    const { passwordActual, passwordNueva } = await leerCuerpo(request);
 
     if (userdb.metodoAutenticacion !== "local") {
       throw new ApiError(
@@ -23,7 +19,10 @@ export async function PATCH(request: Request) {
       );
     }
 
-    if (typeof passwordNueva !== "string" || passwordNueva.length < 8) {
+    if (
+      typeof passwordNueva !== "string" ||
+      passwordNueva.length < MINIMO_DE_CONTRASENA
+    ) {
       throw new ApiError("VALIDATION_ERROR", undefined, { campo: "passwordNueva" });
     }
 
@@ -37,11 +36,19 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const hash = await bcrypt.hash(passwordNueva, 10);
-    await prisma.user.update({ where: { id: userId }, data: { password: hash } });
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        password: await bcrypt.hash(passwordNueva, 10),
+        // Cierra las sesiones de todos los dispositivos…
+        versionSesion: { increment: 1 },
+      },
+    });
+    // …y vuelve a abrir la de este.
+    await iniciarSesion(user);
 
-    return NextResponse.json({ message: "Contraseña actualizada" }, { status: 200 });
-  } catch (causa) {
-    return toErrorResponse(causa);
+    return NextResponse.json({ message: "Contraseña actualizada" });
+  } catch (error) {
+    return toErrorResponse(error);
   }
 }

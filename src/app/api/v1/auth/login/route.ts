@@ -1,96 +1,49 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import { cookies } from "next/headers";
+import { leerCuerpo } from "@/lib/entrada";
+import { ApiError, toErrorResponse } from "@/lib/errors";
+import { prisma } from "@/lib/prisma";
+import { iniciarSesion } from "@/lib/tokens";
+
 const DUMMY_HASH = "$2a$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUU123456";
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { email, password } = body;
+    const { email, password } = await leerCuerpo(request);
 
-    // Validación básica
     if (
       !email ||
       !password ||
       typeof email !== "string" ||
       typeof password !== "string"
     ) {
-      return NextResponse.json(
-        { message: "Faltan campos: email y password son requeridos" },
-        { status: 400 },
+      throw new ApiError(
+        "VALIDATION_ERROR",
+        "Faltan campos: email y password son requeridos",
       );
     }
 
-    // Buscar al usuario por email
     const user = await prisma.user.findFirst({
-      where: {
-        email,
-        eliminadoEn: null,
-      },
+      where: { email, eliminadoEn: null },
     });
 
-    // Verificar contraseña
-    const isLocalUser =
-      user && user.metodoAutenticacion === "local" && user.password;
-    const hashToCompare = isLocalUser ? user.password! : DUMMY_HASH;
-    const passwordValida = await bcrypt.compare(password, hashToCompare);
+    // Se compara siempre, aunque no haya cuenta, para que el tiempo de
+    // respuesta no delate qué correos existen.
+    const hash =
+      user?.metodoAutenticacion === "local" ? user.password : null;
+    const coincide = await bcrypt.compare(password, hash ?? DUMMY_HASH);
 
-    if (!passwordValida || !user || user.metodoAutenticacion === "google") {
-      return NextResponse.json(
-        { message: "Credenciales invalidas" },
-        { status: 401 },
-      );
+    if (!user || !hash || !coincide) {
+      throw new ApiError("UNAUTHENTICATED", "Credenciales inválidas");
     }
 
-    // Generar access token y refresh token, ambos HS256
-    const accesstoken = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET as string,
-      { algorithm: "HS256", expiresIn: "15m" },
-    );
+    await iniciarSesion(user);
 
-    const refreshtoken = jwt.sign(
-      { id: user.id },
-      process.env.JWT_REFRESH_SECRET as string,
-      { algorithm: "HS256", expiresIn: "7d" },
-    );
-
-    const cookieStore = await cookies();
-    // Guardar tokens en cookies httpOnly
-    cookieStore.set("accesstoken", accesstoken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 15, // 15 minutos
+    return NextResponse.json({
+      message: "Inicio de sesión exitoso",
+      user: { id: user.id, email: user.email, username: user.username },
     });
-
-    cookieStore.set("refreshToken", refreshtoken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 días
-    });
-
-    return NextResponse.json(
-      {
-        message: "Inicio de sesión exitoso",
-        user: {
-          id: user.id,
-          email: user.email,
-          username: user.username,
-        },
-      },
-      { status: 200 },
-    );
   } catch (error) {
-    console.error("Error en el login:", error);
-    return NextResponse.json(
-      { message: "Error interno del servidor" },
-      { status: 500 },
-    );
+    return toErrorResponse(error);
   }
 }

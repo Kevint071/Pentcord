@@ -148,7 +148,7 @@ function FormularioDeContrasena({ usarApi }: { usarApi: UsarApi }) {
       />
 
       {errorApi ? <Aviso tono="alerta">{mensajeDeError(errorApi)}</Aviso> : null}
-      {exito ? <Aviso tono="neutro">Contraseña actualizada.</Aviso> : null}
+      {exito ? <Aviso tono="neutro">Contraseña actualizada. Cerramos tu sesión en los demás dispositivos.</Aviso> : null}
 
       <Boton type="submit" disabled={enviando} className="self-start">
         {enviando ? "Guardando…" : "Cambiar contraseña"}

@@ -3,9 +3,10 @@
 /**
  * C.3 · Contexto de sesión.
  *
- * Consulta `GET /api/v1/auth/me` y expone el usuario y su rol. El token dura 15
- * minutos (ver `auth/login`), así que la sesión puede caducar mientras la
- * pestaña sigue abierta. Para no dejar la interfaz en un estado inconsistente:
+ * Consulta `GET /api/v1/auth/me` y expone el usuario y su rol. El token de
+ * acceso lo renueva solo el servidor (`getUserFromToken`), pero a los 7 días la
+ * sesión caduca, y puede pasar con la pestaña abierta. Para no dejar la
+ * interfaz en un estado inconsistente:
  *
  * - El estado tiene exactamente tres valores: `cargando`, `autenticado`,
  *   `anonimo`. No hay un cuarto valor a medio camino.
@@ -14,12 +15,6 @@
  *   favorito y el resto dejan de prometer algo que ya no es cierto.
  * - Al volver a la pestaña se revalida, que es cuando más probable es que el
  *   token haya vencido.
- *
- * Nota: `GET /auth/me` (B.2) ya existe, pero responde el usuario plano
- * (`{ id, username, ... }`) y sus errores como `{ message }`, no el `{ data }`
- * + catálogo que usa el resto de la API nueva. Mientras B.0 no unifique los
- * doce route handlers, `apiDeSesionDisponible` se mantiene para el caso en que
- * la ruta desaparezca o cambie de forma otra vez sin avisar.
  */
 
 import {
@@ -183,8 +178,8 @@ export function SesionProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // El token vence a los 15 minutos: el momento más probable de descubrirlo es
-  // al volver a la pestaña.
+  // El momento más probable de descubrir que la sesión caducó es al volver a la
+  // pestaña.
   useEffect(() => {
     function alVolver() {
       if (document.visibilityState === "visible") void refrescar();

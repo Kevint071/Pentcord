@@ -100,7 +100,7 @@ describe("Ajustes", () => {
     await user.type(screen.getByLabelText("Confirmar contraseña nueva"), "unaClave123");
     await user.click(screen.getByRole("button", { name: "Cambiar contraseña" }));
 
-    expect(await screen.findByText("Contraseña actualizada.")).toBeInTheDocument();
+    expect(await screen.findByText(/Contraseña actualizada/)).toBeInTheDocument();
     expect(screen.getByLabelText("Contraseña actual")).toHaveValue("");
   });
 
