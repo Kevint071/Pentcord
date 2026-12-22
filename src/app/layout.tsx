@@ -71,7 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </a>
 
           <Encabezado />
-          <InterruptorDeTema variante="pestana" />
+          <InterruptorDeTema variante="pestana" className="oculto-al-tocar" />
 
           <main id="contenido" className="flex flex-1 flex-col pb-10">
             {children}

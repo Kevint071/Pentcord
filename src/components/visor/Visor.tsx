@@ -1,18 +1,32 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { Estado } from "@/generated/prisma/enums";
-import { parsearChordPro, renderizar } from "@/domain/musica";
-import type { ModoDeAcordes, Tono } from "@/domain/musica";
+import {
+  alteracionInicial,
+  esTono,
+  nombrarTonalidad,
+  parsearChordPro,
+  renderizar,
+} from "@/domain/musica";
+import type { Alteracion, ModoDeAcordes, Tono } from "@/domain/musica";
 import { Cifrado, contarNoReconocidos } from "./Cifrado";
-import { ConmutadorDeModo } from "./ConmutadorDeModo";
 import { SelectorDeTono, etiquetaDeDistancia } from "./SelectorDeTono";
+import {
+  Ajuste,
+  useDesplazamiento,
+  useNivel,
+  usePantallaEncendida,
+} from "./tocar";
+import { EnlaceABuscar } from "@/components/buscador/EnlaceABuscar";
 import { BotonDeFavorito } from "@/components/favoritos/BotonDeFavorito";
 import { ErrorDeApi, mensajeDeError, pedirApi } from "@/lib/api/cliente";
 import { EstadoVacio } from "@/components/ui/EstadoVacio";
 import { Aviso } from "@/components/ui/Aviso";
-import { BotonEnlace } from "@/components/ui/Boton";
+import { Boton, BotonEnlace } from "@/components/ui/Boton";
+import { Conmutador } from "@/components/ui/Conmutador";
+import { recordado, recordar } from "@/lib/recuerdo";
 
 /**
  * D.3 · Visor de versión (HU-04, HU-05, HU-06).
@@ -29,6 +43,8 @@ import { BotonEnlace } from "@/components/ui/Boton";
  * - El cambio de tono es un recálculo local, sin red (HU-05).
  * - Notas ↔ grados es relativo al tono que está en pantalla (RN-004).
  * - Un acorde no reconocido se marca en su sitio sin romper el resto (RN-005).
+ * - «Tocar» quita todo menos la canción y la baja sola. El tono de cada versión,
+ *   el signo, la velocidad y el tamaño de letra se recuerdan en el navegador.
  */
 
 type VersionDelVisor = {
@@ -36,9 +52,17 @@ type VersionDelVisor = {
   autorId: number;
   estado: Estado;
   tonoOriginal: Tono;
+  menor: boolean;
+  nota: string | null;
   contenidoChordpro: string;
   cancion: { id: number; titulo: string; artista: string };
 };
+
+const VELOCIDADES = [1, 10] as const;
+const TAMANOS = [70, 200] as const;
+const CLAVE_DE_SIGNO = "pentcord:alteracion";
+
+const claveDeTono = (versionId: string) => `pentcord:tono:${versionId}`;
 
 export function Visor({ versionId }: { versionId: string }) {
   const [version, setVersion] = useState<VersionDelVisor | null>(null);
@@ -47,6 +71,36 @@ export function Visor({ versionId }: { versionId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [noExiste, setNoExiste] = useState(false);
 
+  // `null` mientras nadie elija: manda lo que pida el tono.
+  const [signoElegido, setSignoElegido] = useState<Alteracion | null>(() => {
+    const guardado = recordado(CLAVE_DE_SIGNO);
+    return guardado === "#" || guardado === "b" ? guardado : null;
+  });
+  const [tamano, setTamano] = useNivel("pentcord:tamano", 100, TAMANOS);
+  const [velocidad, setVelocidad] = useNivel("pentcord:velocidad", 3, VELOCIDADES);
+  const [tocando, setTocando] = useState(false);
+  const [bajando, setBajando] = useState(false);
+
+  const detener = useCallback(() => setBajando(false), []);
+  useDesplazamiento(tocando && bajando, velocidad, detener);
+  usePantallaEncendida();
+
+  useEffect(() => {
+    if (!tocando) return;
+    const raiz = document.documentElement;
+    raiz.toggleAttribute("data-tocando", true);
+    window.scrollTo(0, 0);
+
+    function alPulsar(evento: KeyboardEvent) {
+      if (evento.key === "Escape") setTocando(false);
+    }
+    window.addEventListener("keydown", alPulsar);
+    return () => {
+      raiz.toggleAttribute("data-tocando", false);
+      window.removeEventListener("keydown", alPulsar);
+    };
+  }, [tocando]);
+
   useEffect(() => {
     let vigente = true;
 
@@ -54,7 +108,10 @@ export function Visor({ versionId }: { versionId: string }) {
       .then((respuesta) => {
         if (!vigente) return;
         setVersion(respuesta.data);
-        setTono(respuesta.data.tonoOriginal);
+        const guardado = recordado(claveDeTono(versionId));
+        setTono(
+          guardado && esTono(guardado) ? guardado : respuesta.data.tonoOriginal,
+        );
       })
       .catch((causa) => {
         if (!vigente) return;
@@ -76,11 +133,14 @@ export function Visor({ versionId }: { versionId: string }) {
   );
 
   const tonoOriginal = version?.tonoOriginal ?? null;
+  const menor = version?.menor ?? false;
+  const alteracion =
+    signoElegido ?? (tono ? alteracionInicial(tono, menor, modo) : "#");
 
   const cifrado = useMemo(() => {
     if (!documento || !tonoOriginal || !tono) return null;
-    return renderizar(documento, { tonoOriginal, tono, modo });
-  }, [documento, tonoOriginal, tono, modo]);
+    return renderizar(documento, { tonoOriginal, tono, modo, menor, alteracion });
+  }, [documento, tonoOriginal, tono, modo, menor, alteracion]);
 
   const noReconocidos = useMemo(
     () => (cifrado ? contarNoReconocidos(cifrado) : 0),
@@ -118,16 +178,22 @@ export function Visor({ versionId }: { versionId: string }) {
   }
 
   const transportada = tono !== tonoOriginal;
+  const nombreDelOriginal = nombrarTonalidad(tonoOriginal, menor);
+
+  function cambiarTono(siguiente: Tono) {
+    setTono(siguiente);
+    recordar(
+      claveDeTono(versionId),
+      siguiente === tonoOriginal ? null : siguiente,
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 sm:px-6">
       <div className="pt-6 sm:pt-10">
-        <Link
-          href="/buscar"
-          className="inline-flex items-center gap-1.5 text-sm text-tinta-suave transition-colors hover:text-tinta"
-        >
-          <span aria-hidden="true">←</span> Buscar
-        </Link>
+        <div className="oculto-al-tocar">
+          <EnlaceABuscar />
+        </div>
 
         <header className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -135,16 +201,28 @@ export function Visor({ versionId }: { versionId: string }) {
               {version.cancion.titulo}
             </h1>
             <p className="mt-1 font-mono text-sm text-tinta-suave">
-              {version.cancion.artista} · tono original {tonoOriginal}
+              {version.cancion.artista} · tono original {nombreDelOriginal}
             </p>
+            {version.nota ? (
+              <p className="mt-1 text-sm text-tinta-suave">{version.nota}</p>
+            ) : null}
+            <Link
+              href={`/canciones/${version.cancion.id}`}
+              className="oculto-al-tocar mt-2 inline-block text-sm text-tinta-suave underline underline-offset-4 transition-colors hover:text-tinta"
+            >
+              Ver todas sus versiones
+            </Link>
           </div>
-          <BotonDeFavorito versionId={version.id} />
+          <div className="oculto-al-tocar">
+            <BotonDeFavorito versionId={version.id} />
+          </div>
         </header>
       </div>
 
       {/* Consola de lectura. Se queda pegada bajo el encabezado para poder
-          cambiar de tono a mitad de canción sin volver arriba. */}
-      <div className="sticky top-14 z-20 -mx-4 mt-5 border-y border-pauta bg-papel/95 px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:px-6">
+          cambiar de tono a mitad de canción sin volver arriba. El alto lo publica
+          `Encabezado`, porque en móvil cambia con la sesión. */}
+      <div className="oculto-al-tocar sticky top-[var(--alto-encabezado,3.5rem)] z-20 -mx-4 mt-5 border-y border-pauta bg-papel/95 px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-3">
           <span
             aria-live="polite"
@@ -157,10 +235,10 @@ export function Visor({ versionId }: { versionId: string }) {
           {transportada ? (
             <button
               type="button"
-              onClick={() => setTono(tonoOriginal)}
+              onClick={() => cambiarTono(tonoOriginal)}
               className="rounded-full border border-pauta-fuerte px-2.5 py-0.5 font-mono text-[0.6875rem] text-tinta-suave transition-colors hover:border-tinta-tenue hover:text-tinta"
             >
-              volver a {tonoOriginal}
+              volver a {nombreDelOriginal}
             </button>
           ) : null}
         </div>
@@ -169,20 +247,55 @@ export function Visor({ versionId }: { versionId: string }) {
           <SelectorDeTono
             tonoActivo={tono}
             tonoOriginal={tonoOriginal}
-            onCambiar={setTono}
+            onCambiar={cambiarTono}
+            alteracion={alteracion}
           />
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-4">
-          <ConmutadorDeModo modo={modo} onCambiar={setModo} />
-          <p className="hidden text-[0.8125rem] text-tinta-tenue sm:block">
-            Flechas ← → para moverte de semitono en semitono
-          </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Conmutador
+            etiqueta="Mostrar los acordes como"
+            opciones={[
+              { valor: "notas", etiqueta: "Notas" },
+              { valor: "grados", etiqueta: "Grados" },
+            ]}
+            valor={modo}
+            onCambiar={setModo}
+          />
+          <Conmutador<Alteracion>
+            etiqueta="Escribir las alteraciones con"
+            opciones={[
+              { valor: "#", etiqueta: "♯", nombre: "Sostenidos" },
+              { valor: "b", etiqueta: "♭", nombre: "Bemoles" },
+            ]}
+            valor={alteracion}
+            onCambiar={(signo) => {
+              setSignoElegido(signo);
+              recordar(CLAVE_DE_SIGNO, signo);
+            }}
+          />
+          <Ajuste
+            etiqueta="Tamaño de letra"
+            signo="Aa"
+            valor={tamano}
+            paso={10}
+            limites={TAMANOS}
+            onCambiar={setTamano}
+          />
+          <Boton
+            type="button"
+            onClick={() => {
+              setTocando(true);
+              setBajando(true);
+            }}
+          >
+            Tocar
+          </Boton>
         </div>
       </div>
 
       {noReconocidos > 0 ? (
-        <p className="mt-4 flex items-start gap-2 text-sm leading-relaxed text-alerta">
+        <p className="oculto-al-tocar mt-4 flex items-start gap-2 text-sm leading-relaxed text-alerta">
           <svg
             viewBox="0 0 24 24"
             className="mt-0.5 size-4 shrink-0"
@@ -207,9 +320,38 @@ export function Visor({ versionId }: { versionId: string }) {
         </p>
       ) : null}
 
-      <article className="mt-6 pb-10">
+      <article
+        className={`mt-6 ${tocando ? "pb-24" : "pb-10"}`}
+        style={{ "--escala-cifrado": tamano / 100 } as CSSProperties}
+      >
         <Cifrado cifrado={cifrado} />
       </article>
+
+      {tocando ? (
+        <div
+          role="toolbar"
+          aria-label="Modo para tocar"
+          className="fixed inset-x-0 bottom-3 z-40 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1.5 rounded-3xl border border-pauta bg-papel/90 p-1.5 shadow-hoja backdrop-blur-sm"
+        >
+          <Boton type="button" onClick={() => setBajando((baja) => !baja)}>
+            {bajando ? "Pausar" : "Seguir"}
+          </Boton>
+          <Ajuste
+            etiqueta="Velocidad"
+            signo={`×${velocidad}`}
+            valor={velocidad}
+            limites={VELOCIDADES}
+            onCambiar={setVelocidad}
+          />
+          <Boton
+            type="button"
+            variante="discreto"
+            onClick={() => setTocando(false)}
+          >
+            Salir
+          </Boton>
+        </div>
+      ) : null}
     </div>
   );
 }

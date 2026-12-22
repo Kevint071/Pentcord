@@ -514,8 +514,13 @@
 .cifrado {
   font-family: var(--font-mono);
   font-variant-ligatures: none;
-  font-size: clamp(0.875rem, 3.3vw, 1rem);
+  font-size: calc(clamp(0.875rem, 3.3vw, 1rem) * var(--escala-cifrado, 1));
   tab-size: 2;
+}
+
+/* Modo para tocar: el visor marca <html> y se quita de en medio lo demás. */
+[data-tocando] .oculto-al-tocar {
+  display: none;
 }
 
 .cifrado-linea {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DESTINOS, esDestinoActivo } from "./destinos";
@@ -43,8 +43,27 @@ export function Encabezado() {
   // a la vez en la misma pantalla.
   const conBuscador = ruta !== "/buscar";
 
+  // Lo que se pega debajo (la consola del visor) necesita saber cuánto mide:
+  // en móvil cambia con la sesión y al desplegar el buscador.
+  const cabecera = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nodo = cabecera.current;
+    if (!nodo || typeof ResizeObserver === "undefined") return;
+    const observador = new ResizeObserver(() => {
+      document.documentElement.style.setProperty(
+        "--alto-encabezado",
+        `${nodo.offsetHeight}px`,
+      );
+    });
+    observador.observe(nodo);
+    return () => observador.disconnect();
+  }, []);
+
   return (
-    <header className="sticky top-0 z-30 border-b border-pauta bg-papel/90 backdrop-blur-sm">
+    <header
+      ref={cabecera}
+      className="oculto-al-tocar sticky top-0 z-30 border-b border-pauta bg-papel/90 backdrop-blur-sm"
+    >
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-2 px-4 sm:gap-x-4 sm:px-6">
         <Link
           href="/"
