@@ -232,7 +232,7 @@ para que músicos puedan transportarlas al tono que necesiten de manera rápida 
 - **HU-08:** además, no valida sintaxis real de ChordPro (se guarda el texto tal cual).
 - **HU-05 / HU-06 / HU-10:** dependen del módulo de dominio musical, que no existe.
 - **HU-11:** implementado vía `GET /api/v1/versiones/pendientes` y `PATCH /api/v1/versiones/{id}/revision`; ya no se registra qué administrador revisó (ver nota sobre `revisor_id` en Fase 3/4).
-- **HU-13:** implementado con un flujo de dos pasos distinto al diseño original: el autor solicita la eliminación (`PATCH /api/v1/versiones/{id}` → estado `pendienteEliminacion`) y un administrador la confirma (`DELETE /api/v1/versiones/{id}`). No confirmado aún como diseño definitivo — el DELETE directo por el propio dueño sigue siendo una alternativa abierta.
+- **HU-13:** el autor solicita la eliminación con `DELETE /api/v1/versiones/{id}` (202) y un administrador decide con `PATCH /api/v1/versiones/{id}/eliminacion`.
 - **HU-14:** implementado vía `DELETE /api/v1/usuarios` (la ruta real no lleva `/me`).
 
 ---
@@ -264,7 +264,8 @@ para que músicos puedan transportarlas al tono que necesiten de manera rápida 
 | HU-11 | Administrador ve lista de versiones Pendientes  | Selecciona una y aprueba o rechaza  | El sistema actualiza el estado y notifica visualmente al autor (etiqueta) en su sección de aportes. |
 | HU-12 | El usuario tiene sesión iniciada | Sube una imagen jpg/png/webp ≤10MB | El sistema actualiza `foto_perfil_url` y la muestra de inmediato |
 | HU-12 | El usuario sube un archivo | El archivo no es una imagen válida o pesa más de 10MB | El sistema rechaza la subida con mensaje claro, sin tocar la foto anterior |
-| HU-13 | El usuario ve una versión propia en "Mis aportes"  | Confirma "Eliminar" en el modal | El sistema marca `eliminado_en`; la versión desaparece de "Mis aportes" y del catálogo público si estaba Verificada |
+| HU-13 | El usuario ve una versión propia en "Mis aportes"  | Confirma "Pedir eliminación" en el modal | El sistema marca `eliminacion_solicitada_en`; la versión sigue como está hasta que un administrador decida |
+| HU-13 | Hay una eliminación solicitada | El administrador elige "Eliminar" o "Conservar" | Eliminar marca `eliminado_en`; Conservar borra la solicitud sin cambiar el estado |
 | HU-14 | El usuario está en Perfil → Eliminar cuenta | Confirma la eliminación en el modal | El sistema marca `eliminado_en` en Usuario, cierra la sesión, y conserva sus versiones Verificadas y Favoritos sin cambios |
 
 ## 3️⃣ Reglas de negocio
@@ -277,7 +278,7 @@ para que músicos puedan transportarlas al tono que necesiten de manera rápida 
 
 **RN-004:** ✅ La conversión acorde↔grado siempre es relativa al tono activo en pantalla (original o transportado), nunca a un tono fijo global. *(`acordeAGrado`/`gradoAAcorde` reciben la tónica como parámetro obligatorio; no existe ningún tono global en el módulo. `renderizar` le pasa siempre el tono que hay en pantalla, no el original)*
 
-**RN-005:** ✅ Los tipos de acorde soportados en el MVP son: mayor, menor, séptima (dominante, mayor, menor) y suspendido (sus2/sus4). Un acorde fuera de estos tipos se marca como "no reconocido" en vez de fallar silenciosamente. *(`parsearAcorde` devuelve `null` fuera de esas siete calidades; el token conserva el literal, el renderizador lo pinta tal cual con `reconocido: false` y el transportador no lo toca. Ver «Dominio musical» en Fase 8 §2)*
+**RN-005:** ✅ Se reconocen y transportan: mayor, menor, `7`, `maj7`, `m7`, `sus2`, `sus4`, `dim`, `dim7`, `m7b5`, `aug`, `aug7`, `6`, `m6`, `9`, `maj9`, `m9`, `add9`, `madd9`, `mmaj7`, `7sus4`, `5`, `11`, `m11` y `13`, todos también con bajo (`C/E`). *(ampliado el 2026-12-21; antes eran siete)* Un acorde fuera de esta lista se marca como "no reconocido": se guarda y se muestra tal cual, y no cambia al transportar.
 
 **RN-006:** ✅ Una canción/versión solo puede aparecer una vez en la lista de favoritas de un mismo usuario (guardar una ya guardada es una operación idempotente, no crea duplicados). *(PK compuesta `(user_id, version_id)` en `Favorito`, y `POST /favoritos` responde 200 sin duplicar si ya existe)*
 
@@ -285,7 +286,7 @@ para que músicos puedan transportarlas al tono que necesiten de manera rápida 
 
 **RN-008:** ✅ Buscar y ver canciones/versiones no requiere autenticación. Guardar favoritas y aportar contenido (canción o versión nueva) sí requieren sesión iniciada. *(`GET /canciones`, `GET /canciones/{id}`, `GET /versiones/{id}` son públicos; `POST /canciones`, `POST /canciones/{id}/versiones`, `POST /favoritos` exigen JWT)*
 
-**RN-009:** 🚧 La letra+acordes se almacena siempre en formato ChordPro: el acorde va entre corchetes inmediatamente antes de la sílaba donde se toca (ej. `[C]Cuando salga el [G]sol`). Cualquier texto entre corchetes que no corresponda a un acorde válido de los tipos soportados (RN-005) se considera un error de formato al momento de guardar. *(el **parser ya existe** en `src/domain/musica/chordpro.ts` y acumula los errores con línea y columna, pero el endpoint sigue guardando cualquier texto: falta llamarlo desde `POST /canciones/{id}/versiones`. Es tarea de backend, pendiente en el plan)*
+**RN-009:** ✅ La letra+acordes se almacena siempre en formato ChordPro: el acorde va entre corchetes inmediatamente antes de la sílaba donde se toca (ej. `[C]Cuando salga el [G]sol`). Un corchete sin cerrar o vacío impide guardar. Un acorde no reconocido (RN-005) o una llave que PentCord no usa (`{capo: 2}`) solo avisan. *(el servidor aplica las mismas reglas que la pantalla de aportar, en `src/lib/leerAporte.ts`, y responde con `linea` y `columna`)*
 
 **RN-009b:** 🚧 La visualización nunca muestra el ChordPro crudo al usuario final; siempre se renderiza como línea de acordes encima de la letra. El renderizado es una vista derivada, se recalcula en cada consulta y no se almacena. *(el **renderizador ya existe** — `renderizar` devuelve segmentos posicionados y no persiste nada — pero el visor D.3 todavía se alimenta de `src/lib/demo/cifradoDeMaqueta.ts`; falta enchufarlo. La API sigue devolviendo el ChordPro crudo, que es correcto: el render se hace en el cliente)*
 
@@ -295,21 +296,21 @@ para que músicos puedan transportarlas al tono que necesiten de manera rápida 
 
 **RN-012:** ⏳ La ubicación de la vista previa se adapta al ancho de pantalla: al lado del textarea si hay espacio horizontal suficiente, debajo del textarea si la pantalla es angosta (móvil). Es una decisión de layout responsivo, no cambia el comportamiento de fondo. *(no implementado, depende de RN-011)*
 
-**RN-013:** 🚧 Si el texto en edición tiene un error de sintaxis (formato ChordPro inválido o acorde no reconocido según RN-005), la vista previa debe señalar el error en el punto donde ocurre en vez de romperse, mostrar contenido vacío o quedar congelada con la última versión válida. *(la mitad de dominio está hecha: `parsearChordPro` nunca lanza, devuelve las líneas legibles igualmente y acumula `{ clase, linea, columna, literal, mensaje }` con posiciones 1-based, listas para `details.linea`/`details.columna`. Falta la pantalla de aportar, que es la que lo señala)*
+**RN-013:** ✅ Si el texto en edición tiene un error de sintaxis, la vista previa lo señala en el punto donde ocurre, en vez de romperse, mostrar contenido vacío o quedar congelada con la última versión válida.
 
-**RN-014:** ✅ Toda versión aportada por un músico nace en estado Pendiente de revisión; una versión aportada por un administrador nace directamente Verificada. *(default `pendiente` en el schema; no se encontró lógica que ponga `verificada` automáticamente si el autor es administrador — **verificar/implementar**, ver nota técnica)*
+**RN-014:** ✅ Toda versión aportada por un músico nace en estado Pendiente de revisión; una versión aportada por un administrador nace directamente Verificada.
 
-**RN-015:** 🚧 Solo las versiones en estado Verificada son visibles en el catálogo público; las Pendientes y Rechazadas solo son visibles para su autor. *(**no enforced todavía**: `GET /api/v1/canciones/{id}` devuelve todas las versiones no eliminadas sin filtrar por `estado` ni por autor, y `GET /api/v1/versiones/{id}` tampoco filtra por `estado` — cualquiera puede ver una versión Pendiente o Rechazada conociendo su id)*
+**RN-015:** ✅ Solo las versiones en estado Verificada son visibles en el catálogo público; las Pendientes y Rechazadas solo son visibles para su autor y para los administradores. *(una única regla en `src/lib/permisos.ts`, que usan versiones, favoritos y los títulos de pestaña. Una canción sin versiones verificadas no se lista)*
 
 **RN-016:** ✅ Solo un usuario con rol administrador puede aprobar o rechazar una versión Pendiente. *(`PATCH /api/v1/versiones/{id}/revision` valida `rol === "administrador"`, responde 403 si no)*
 
-**RN-017:** 🚧 Una versión Rechazada no puede volver a Pendiente ni ser editada en el MVP (si el músico quiere corregirla, debe crear una versión nueva). *(no hay endpoint de edición de versión, así que de hecho se cumple; pero tampoco hay una validación explícita que impida re-transicionar el estado si se llamara `/revision` sobre una ya revisada — revisar si `PATCH /revision` valida que el estado actual sea `pendiente` antes de cambiarlo)*
+**RN-017:** ✅ Una versión Rechazada no puede volver a Pendiente ni ser editada: "Corregir y reenviar" crea una versión nueva a partir de su texto. Revisar una versión que ya no está pendiente responde `409`.
 
 **RN-018:** ✅ Eliminar una cuenta es un borrado lógico (`eliminado_en`) que solo revoca el acceso del usuario. Sus versiones en estado Verificada y sus Favoritos NO se eliminan ni se desvinculan; permanecen visibles/funcionales en el catálogo y quedan disponibles para restablecer la cuenta. *(`DELETE /api/v1/usuarios` — nota: la ruta real no incluye `/me`)*
 
-**RN-019:** 🚧 Eliminar una versión propia es un borrado lógico independiente del estado en que se encuentre (Pendiente, Verificada o Rechazada). Si la versión estaba Verificada, deja de ser visible en el catálogo público y en las listas de favoritos de otros usuarios que la hubieran marcado (sin notificarles). *(implementado, pero **no como un borrado directo por el dueño**: hoy es un flujo de dos pasos — el autor solicita la eliminación vía `PATCH /api/v1/versiones/{id}` (pasa a estado `pendienteEliminacion`) y un administrador la confirma vía `DELETE /api/v1/versiones/{id}` (pasa a `eliminada` + `eliminado_en`). Este es el comportamiento actual del código, pendiente de confirmar si es el diseño definitivo o si se simplifica a un DELETE directo del dueño como se pensó originalmente — ver también RN-019b.)*
+**RN-019:** ✅ El autor de una versión no la elimina: lo solicita, sea cual sea su estado, y un administrador la elimina o la conserva. Mientras tanto la versión sigue como está. El administrador puede además eliminar cualquier versión directamente. El borrado es lógico; si estaba Verificada, deja de ser visible en el catálogo público y en las listas de favoritos (sin notificar).
 
-**RN-019b:** 🚧 *(regla nueva, agregada para documentar el comportamiento real, no confirmada como definitiva)* El ciclo de vida de una versión incluye dos estados adicionales no contemplados en el diseño original: `pendienteEliminacion` (el autor solicitó eliminarla, esperando confirmación de un administrador) y `eliminada` (un administrador confirmó la eliminación). Mientras una versión está en `pendienteEliminacion`, sigue existiendo en la base de datos con su `estado` anterior sobrescrito — no se documentó aún qué debe verse en el catálogo/favoritos durante ese estado intermedio.
+**RN-019b:** La solicitud se guarda en `eliminacion_solicitada_en`, no en `estado`. El valor `pendienteEliminacion` sigue en el enum de la base de datos, pero nada lo asigna.
 
 **RN-020:** La foto de perfil se almacena en Cloudinary; solo la URL (`foto_perfil_url`) vive en la base de datos, nunca el archivo.
 
@@ -722,28 +723,37 @@ Notas: la PK compuesta (usuario_id, version_id) garantiza la idempotencia de RN-
 
 **Ortografía dependiente de la tonalidad.** La dirección la marca la armadura: `F`, `Bb`, `Eb`, `Ab` y `Db` se escriben con bemoles; los otros siete tonos, con sostenidos. Se tomó a propósito la variante **práctica** sobre la estricta: nunca se escriben `E#`, `B#`, `Fb` ni `Cb`, aunque la teoría los pida (F# mayor lleva `E#` en el séptimo grado, y aquí se lee `F`). De **entrada** sí se aceptan: quien aporte `[E#]` obtiene el acorde correcto, escrito luego como corresponda.
 
-**Notación de grados (sistema numérico tipo Nashville).** Número + sufijo, y opcionalmente `/` + número para el bajo:
+**Notación de grados (sistema numérico tipo Nashville).** Número + sufijo, y opcionalmente `/` + número para el bajo. El número solo es el acorde propio de la escala; en una canción menor se cuenta desde la tónica menor:
 
-| Escrito | Significa | En tono de C |
+| Grado | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| En C (mayor) | C | Dm | Em | F | G | Am | Bdim |
+| En Am (menor) | Am | Bdim | C | Dm | Em | F | G |
+
+Cuando el acorde no es el de la escala se escribe su calidad: `M` mayor, `-` menor. Las séptimas, los `sus` y los demás tipos la llevan siempre completa:
+
+| Escrito | En C | En Am |
 | --- | --- | --- |
-| `1` | primer grado, mayor | `C` |
-| `6m` | sexto grado, menor | `Am` |
-| `57` | quinto grado, séptima dominante | `G7` |
-| `1maj7` | primer grado, séptima mayor | `Cmaj7` |
-| `6m7` | sexto grado, séptima menor | `Am7` |
-| `4sus4` | cuarto grado, sus4 | `Fsus4` |
-| `b7` | séptimo grado bemol, mayor | `Bb` |
-| `1/3` | primer grado con el bajo en el tercero | `C/E` |
+| `1M` | — | `A` |
+| `4-` | `Fm` | — |
+| `57` | `G7` | `E7` |
+| `6-7` | `Am7` | `Fm7` |
+| `1maj7` | `Cmaj7` | `Amaj7` |
+| `1/3` | `C/E` | `Am/C` |
 
-El número es siempre **un solo dígito del 1 al 7**, tomado de la escala mayor de la tónica; los grados de fuera de la escala llevan `b` delante (`b2`, `b3`, `b5`, `b6`, `b7`). Por eso `57` no es ambiguo: el `5` es el grado y el `7` es la calidad. De salida los cromáticos siempre se escriben con bemol; de entrada se acepta también el sostenido (`#4` = `b5`).
+El número es siempre **un solo dígito del 1 al 7**. Por eso `57` no es ambiguo: el `5` es el grado y el `7` es la calidad. Al leer se acepta también `m` por `-` (`6m7` = `6-7`).
 
-**Directivas de sección: lista blanca cerrada y solo en español.** Se admiten ocho, entre llaves y solas en su línea: `{intro}`, `{verso}`, `{precoro}`, `{coro}`, `{puente}`, `{interludio}`, `{solo}`, `{final}`. Cualquier otra llave —incluidos los metadatos ingleses que traen otras aplicaciones, como `{title: …}`— es un error de sintaxis con línea y columna. Es una decisión deliberada: la aplicación es de una sola lengua.
+Las raíces de fuera de la escala van todas con sostenido o todas con bemol, y llevan siempre su calidad (`b7M`). Quien lee lo elige con el conmutador `♯ / ♭`; si no lo toca, mayor empieza en bemoles y menor en sostenidos.
+
+**Llaves.** Hay ocho secciones: `{intro}`, `{verso}`, `{precoro}`, `{coro}`, `{puente}`, `{interludio}`, `{solo}` y `{final}`. Las del ChordPro estándar (`{start_of_chorus}`, `{soc}`, `{bridge}`…) se traducen a ellas. `{title:}`, `{artist:}` y `{key:}` rellenan el formulario de aportar y no se pintan. Cualquier otra se muestra tal cual y se avisa, sin impedir guardar.
+
+**Acordes sobre la letra.** `convertirAcordesSobreLetra` pasa a ChordPro el formato habitual, con los acordes en una línea y la letra debajo. La pantalla de aportar lo detecta y ofrece convertirlo, enseñando antes el resultado.
 
 **El parser nunca lanza.** Acumula los errores en una lista y devuelve las líneas legibles igualmente. Es la condición de RN-013: mientras el músico escribe, el texto pasa por estados inválidos (un corchete a medio cerrar) y la vista previa tiene que señalar el punto exacto sin romperse ni quedarse congelada. Las cuatro clases de error son `corchete-sin-cerrar`, `corchete-vacio`, `acorde-no-reconocido` y `directiva-no-reconocida`, todas con `linea` y `columna` 1-based.
 
 **Solapamiento de acordes largos.** Si el nombre del acorde mide más que la sílaba que lleva debajo, el renderizador rellena esa sílaba con espacios hasta dejar al menos uno de separación. Se resuelve en el dominio y no en el CSS para que el mismo resultado valga en pantalla, en un volcado a texto plano y en el servidor.
 
-**Precisión verificada.** La suite exhaustiva cubre 12 tonos × 7 calidades × 12 grados = **1008 acordes**, comprobados contra una tabla de teoría musical escrita a mano, sobre la cadena completa (parsear → transportar → renderizar); más el I-IV-V-vi de las doce tonalidades y la ida y vuelta acorde↔grado sin pérdida. Es el criterio No-Go de Fase 0 §8.
+**Precisión verificada.** La suite exhaustiva cubre 12 tonos × 24 calidades × 12 grados, en mayor y en menor, comprobados contra una tabla de teoría musical escrita a mano, sobre la cadena completa (parsear → transportar → renderizar); más el I-IV-V-vi de las doce tonalidades y la ida y vuelta acorde↔grado sin pérdida. Es el criterio No-Go de Fase 0 §8.
 
 **Rendimiento medido** con `performance.now()` sobre una canción de 40 líneas, 20 corridas tras calentamiento, contra el límite de 100 ms de HU-04/HU-05:
 
@@ -817,19 +827,19 @@ Tres órdenes de magnitud de margen: el presupuesto de los 100 ms se lo va a gas
 
 **Canciones**
 
-- ✅ `GET /api/v1/canciones` → buscar/listar, paginado (`page`, `limit`, default `limit=9`). 🚧 Filtros reales: `?titulo=&autor=` (contains, insensible a mayúsculas) — el plan decía un único parámetro `?q=` (HU-02). Además devuelve `autoresSugeridos` (autocompletado de artistas para prevenir duplicados, no documentado originalmente).
-- 🚧 `GET /api/v1/canciones/{id}` → detalle + **todas** las versiones no eliminadas, sin filtrar por estado ni autor (HU-03) — RN-015 no enforced aquí.
-- 🚧 `POST /api/v1/canciones` → crear canción + primera versión (HU-08). Respuesta real confirmada: `{ id, titulo, artista, version }`. **Nota técnica:** internamente hace un `fetch` HTTP a `http://localhost:3000/api/v1/canciones/{id}/versiones` (hardcodeado, sin transacción de Prisma) para crear la primera versión — frágil fuera de `localhost:3000`, pendiente de refactor antes de desplegar.
+- ✅ `GET /api/v1/canciones` → buscar/listar, paginado (`page`, `limit`: 9 por defecto, 50 como máximo). Filtros: `titulo` (busca en título y artista, sin distinguir tildes ni mayúsculas) y `autor` (artista exacto). `orden=recientes` ordena por fecha. Al buscar sin filtrar por artista devuelve hasta 6 `autoresSugeridos`.
+- ✅ `GET /api/v1/canciones/{id}` → datos de la canción (HU-03). Sus versiones visibles, con autor y nota, en `GET /api/v1/canciones/{id}/versiones`.
+- ✅ `POST /api/v1/canciones` → crear canción + primera versión en una transacción (HU-08). Responde `{ id, titulo, artista, version }`.
 
 **Versiones**
 
-- ✅ `POST /api/v1/canciones/{id}/versiones` → agregar versión a canción existente (HU-09).
-- 🚧 `GET /api/v1/versiones/{id}` → obtener ChordPro + tono original de una versión (HU-04) — payload mínimo (no incluye `id`, `estado`, `autorId` ni datos de canción); público, sin filtrar por estado (RN-015 no enforced).
-- 🚧 `PATCH /api/v1/versiones/{id}` *(no estaba en el plan original)* → el propio autor solicita eliminar su versión, pasa a `pendienteEliminacion`. Ver RN-019/RN-019b.
-- 🚧 `DELETE /api/v1/versiones/{id}` → **solo administrador** confirma la eliminación (pasa a `eliminada` + `eliminado_en`) — en el diseño original este DELETE lo ejecutaba directamente el dueño de la versión (HU-13, RN-019).
-- ✅ `GET /api/v1/versiones/pendientes` → listar pendientes, solo administrador (HU-11). Sin paginación; payload mínimo (`id`, `autorId`).
-- 🚧 `PATCH /api/v1/versiones/{id}/revision` → aprobar/rechazar (HU-11, RN-016). Body real: `{ estado: "verificada" | "rechazada" }` (no `decision`/"aprobada"). No valida que el estado actual sea `pendiente` antes de cambiarlo (riesgo para RN-017). Ya no registra `revisor_id`.
-- 🚧 `GET /api/v1/myContributions` *(renombrado; el plan decía `versiones/mias`)* → "mis aportes" con su estado (soporta RN-015). Sin paginación, sin incluir datos de la canción.
+- ✅ `POST /api/v1/canciones/{id}/versiones` → agregar versión a canción existente (HU-09). Cuerpo: `contenido_chordpro`, `tono_original`, `menor` y `nota` (opcionales los dos últimos).
+- ✅ `GET /api/v1/versiones/{id}` → una versión con su ChordPro y su canción (HU-04), si es visible para quien pregunta (RN-015).
+- ✅ `DELETE /api/v1/versiones/{id}` → el administrador hace el borrado lógico (200); el autor solo lo solicita (202) (HU-13, RN-019).
+- ✅ `PATCH /api/v1/versiones/{id}/eliminacion` → decidir sobre una solicitud, solo administrador. Cuerpo: `{ eliminar: boolean }`. `409` si ya no hay solicitud.
+- ✅ `GET /api/v1/versiones/pendientes` → las 100 más antiguas entre pendientes y con eliminación solicitada, con canción y autor, solo administrador (HU-11).
+- ✅ `PATCH /api/v1/versiones/{id}/revision` → aprobar/rechazar (HU-11, RN-016). Cuerpo: `{ estado: "verificada" | "rechazada", motivo? }`. `409` si ya no está pendiente (RN-017).
+- ✅ `GET /api/v1/myContributions` → "mis aportes" con su estado, su canción y el motivo del rechazo. Sin paginación.
 
 **Favoritos**
 
@@ -1201,9 +1211,9 @@ Login / Registro
 
 1. El usuario entra a Perfil → Mis aportes.
 2. Selecciona una versión propia (en cualquier estado: Pendiente, Verificada o Rechazada).
-3. Toca "Eliminar".
-4. El sistema muestra un modal de confirmación explicando que la acción es irreversible.
-5. Si confirma, la versión se elimina (borrado lógico) y desaparece de "Mis aportes" y del catálogo si estaba Verificada.
+3. Toca "Pedir eliminación" y confirma en el modal.
+4. La versión sigue como está, marcada "Eliminación solicitada".
+5. Un administrador, en Revisión, la elimina (borrado lógico, irreversible) o la conserva.
 
 ### Flujo: Eliminar la cuenta
 
@@ -1269,7 +1279,7 @@ Login / Registro
 | HU-10 | Given el formulario de aporte abierto, When el usuario escribe un ChordPro con un corchete sin cerrar, Then la vista previa señala el error en la línea/columna exacta sin romperse, y el botón Guardar queda deshabilitado | Prueba de lógica pura |
 | HU-11 | Given una versión Pendiente, When el administrador la aprueba o rechaza, Then su estado cambia y deja de aparecer en la lista de pendientes | Prueba con base de datos |
 | HU-12 | Given un usuario autenticado, When sube una imagen jpg/png/webp ≤10 MB, Then `foto_perfil_url` se actualiza y se refleja de inmediato | Flujo completo |
-| HU-13 | Given una versión propia (en cualquier estado), When confirma "Eliminar", Then queda marcada con `eliminado_en` y desaparece de "Mis aportes" y del catálogo si estaba Verificada | Prueba con base de datos |
+| HU-13 | Given una versión propia (en cualquier estado), When el autor pide eliminarla, Then queda marcada con `eliminacion_solicitada_en` sin cambiar de estado, hasta que un administrador la elimine o la conserve | Prueba con base de datos |
 | HU-14 | Given un usuario autenticado, When confirma "Eliminar cuenta", Then se marca `eliminado_en` en Usuario, se cierra la sesión, y sus versiones Verificadas y favoritos quedan intactos | Prueba con base de datos |
 
 #### Datos de prueba

@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PentCord
 
-## Getting Started
+Letras con acordes para músicos: se busca una canción, se abre y se transporta al
+tono que haga falta, en notas o en grados. Quien tiene cuenta puede aportar
+versiones, que un administrador revisa antes de publicarlas.
 
-First, run the development server:
+Next.js 16, React 19, Prisma 7 sobre PostgreSQL y Tailwind 4.
+
+## Arrancar
+
+Hacen falta Node 20.19 o posterior, [pnpm](https://pnpm.io) y una base de datos
+PostgreSQL 13 o posterior.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env            # y rellenar los valores
+pnpm exec prisma generate
+pnpm exec prisma migrate deploy # crea o actualiza las tablas de DIRECT_URL
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+La app queda en [http://localhost:3000](http://localhost:3000). Sin las variables
+de Google ni de Cloudinary funciona todo menos entrar con Google y subir la foto
+de perfil.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Si no tienes una base de datos a mano, `pnpm exec prisma dev` levanta una local y
+muestra su dirección.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+El primer administrador se nombra a mano, después de registrarse:
 
-## Learn More
+```sql
+UPDATE users SET rol = 'administrador' WHERE email = 'tu@correo';
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Comprobar
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm test:run
+pnpm exec tsc --noEmit
+pnpm lint
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Desplegar
 
-## Deploy on Vercel
+1. Definir todas las variables de `.env.example`, con `APP_URL` en la dirección
+   pública.
+2. Registrar `<APP_URL>/api/v1/auth/google` en Google Cloud Console.
+3. Ejecutar `pnpm exec prisma migrate deploy` **antes** de publicar el código.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Dónde está cada cosa
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Carpeta | Qué hay |
+| --- | --- |
+| `src/domain/musica` | Acordes, ChordPro, transporte y grados. TypeScript puro |
+| `src/app/api/v1` | La API |
+| `src/components` | Las pantallas, una carpeta por cada una |
+| `src/lib` | Sesión, permisos, validación y cliente de la API |
+| `docs` | Reglas de negocio (`RN-xxx`) y planes |
