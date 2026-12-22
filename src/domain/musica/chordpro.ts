@@ -11,34 +11,19 @@
  * exacto sin romperse, vaciarse ni quedarse congelada en la última versión
  * buena.
  *
- * La lista blanca de directivas es **solo en español** y cerrada: cualquier
- * otra llave, incluidos los metadatos ingleses de otras apps (`{title: …}`),
- * es un error de sintaxis.
+ * De las llaves se entienden las secciones, en español o como las escribe el
+ * estándar (`{start_of_chorus}`), y los metadatos `{title:}`, `{artist:}` y
+ * `{key:}`. Cualquier otra se pinta tal cual y se avisa.
  */
 import { parsearAcorde } from "./acordes";
+import { DIRECTIVAS, SOLO_DIRECTIVA, interpretarDirectiva } from "./directivas";
 import type {
   AcordeToken,
-  DirectivaDeSeccion,
   DocumentoChordPro,
   ErrorDeSintaxis,
   LineaDocumento,
   SegmentoDocumento,
 } from "./tipos";
-
-/** Lista blanca de secciones, en el orden en que suelen aparecer. */
-export const DIRECTIVAS: readonly DirectivaDeSeccion[] = [
-  "intro",
-  "verso",
-  "precoro",
-  "coro",
-  "puente",
-  "interludio",
-  "solo",
-  "final",
-] as const;
-
-/** Una línea que es **solo** una llave, con lo que sea dentro. */
-const SOLO_DIRECTIVA = /^\s*\{(.*)\}\s*$/;
 
 export function parsearChordPro(texto: string): DocumentoChordPro {
   const errores: ErrorDeSintaxis[] = [];
@@ -68,22 +53,25 @@ function parsearDirectiva(
   numero: number,
   errores: ErrorDeSintaxis[],
 ): LineaDocumento {
-  const literal = contenido.trim();
-  const nombre = literal.toLowerCase();
-
-  if (!(DIRECTIVAS as readonly string[]).includes(nombre)) {
-    errores.push({
-      clase: "directiva-no-reconocida",
-      linea: numero,
-      columna: cruda.indexOf("{") + 1,
-      literal,
-      mensaje: `«{${literal}}» no es una sección de las que PentCord reconoce: ${DIRECTIVAS.join(", ")}`,
-    });
+  const directiva = interpretarDirectiva(contenido);
+  if (directiva.clase === "seccion") {
+    return { tipo: "directiva", nombre: directiva.seccion };
   }
+  // Una línea por cada línea del texto, para que los números de línea cuadren.
+  if (directiva.clase === "invisible") return { tipo: "vacia" };
+
+  const literal = contenido.trim();
+  errores.push({
+    clase: "directiva-no-reconocida",
+    linea: numero,
+    columna: cruda.indexOf("{") + 1,
+    literal,
+    mensaje: `«{${literal}}» no es una sección de las que PentCord reconoce: ${DIRECTIVAS.join(", ")}`,
+  });
 
   // Aun sin reconocerla se devuelve como directiva: la vista previa sigue
   // pintando algo en su sitio y el error ya viaja aparte (RN-013).
-  return { tipo: "directiva", nombre };
+  return { tipo: "directiva", nombre: literal.toLowerCase() };
 }
 
 function parsearLetra(

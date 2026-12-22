@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIRECTIVAS, parsearChordPro } from "@/domain/musica/chordpro";
+import { DIRECTIVAS, leerMetadatos, parsearChordPro, separarErrores } from "@/domain/musica";
 
 /** Atajo: la línea `indice` (0-based) suponiendo que es de letra. */
 function lineaDeLetra(texto: string, indice = 0) {
@@ -9,7 +9,7 @@ function lineaDeLetra(texto: string, indice = 0) {
 }
 
 describe("DIRECTIVAS", () => {
-  it("son las ocho secciones en español, sin alias en inglés", () => {
+  it("son las ocho secciones, en español", () => {
     expect(DIRECTIVAS).toEqual([
       "intro",
       "verso",
@@ -89,15 +89,44 @@ describe("parsearChordPro · líneas vacías y directivas", () => {
     expect(documento.errores).toEqual([]);
   });
 
-  it("rechaza cualquier directiva fuera de la lista blanca", () => {
-    const documento = parsearChordPro("{verso}\n{title: Sol}");
+  it("traduce las secciones del ChordPro estándar", () => {
+    const documento = parsearChordPro(
+      "{start_of_chorus}\n{eoc}\n{start_of_verse: Verse 1}\n{Bridge}\n{soc}",
+    );
+    expect(documento.errores).toEqual([]);
+    expect(documento.lineas).toEqual([
+      { tipo: "directiva", nombre: "coro" },
+      { tipo: "vacia" },
+      { tipo: "directiva", nombre: "verso" },
+      { tipo: "directiva", nombre: "puente" },
+      { tipo: "directiva", nombre: "coro" },
+    ]);
+  });
+
+  it("lee título, artista y tono sin pintarlos ni contarlos como error", () => {
+    const texto = "{title: Sol}\n{artist: Aksel}\n{key: Gbm}\n[C]Hola";
+    expect(parsearChordPro(texto).errores).toEqual([]);
+    expect(parsearChordPro(texto).lineas.slice(0, 3)).toEqual(
+      Array(3).fill({ tipo: "vacia" }),
+    );
+    expect(leerMetadatos(texto)).toEqual({
+      titulo: "Sol",
+      artista: "Aksel",
+      tonalidad: { tono: "F#", menor: true },
+    });
+    expect(leerMetadatos("{title:}\n{key: H}")).toEqual({});
+  });
+
+  it("avisa de cualquier otra directiva, sin impedir guardar", () => {
+    const documento = parsearChordPro("{verso}\n{capo: 2}");
+    expect(separarErrores(documento.errores).bloqueantes).toEqual([]);
 
     expect(documento.errores).toHaveLength(1);
     expect(documento.errores[0]).toMatchObject({
       clase: "directiva-no-reconocida",
       linea: 2,
       columna: 1,
-      literal: "title: Sol",
+      literal: "capo: 2",
     });
   });
 

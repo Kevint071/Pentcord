@@ -39,7 +39,13 @@ export {
   parsearAcorde,
 } from "./acordes";
 
-export { DIRECTIVAS, parsearChordPro } from "./chordpro";
+export { parsearChordPro } from "./chordpro";
+
+export { DIRECTIVAS, leerMetadatos, leerTonalidad } from "./directivas";
+
+export { separarErrores } from "./errores";
+
+export { convertirAcordesSobreLetra } from "./sobreLetra";
 
 export { transportarAcorde, transportarDocumento } from "./transporte";
 
