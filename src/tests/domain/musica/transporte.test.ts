@@ -89,13 +89,13 @@ describe("transportarDocumento", () => {
 
   it("deja intacto el acorde no reconocido y no lo transporta (RN-005)", () => {
     const documento = transportarDocumento(
-      parsearChordPro("[Cadd9]x [G]y"),
+      parsearChordPro("[C7b9]x [G]y"),
       "C",
       "Eb",
     );
     const [primero, segundo] = acordesDe(documento.lineas[0]);
 
-    expect(primero).toMatchObject({ acorde: null, literal: "Cadd9" });
+    expect(primero).toMatchObject({ acorde: null, literal: "C7b9" });
     expect(segundo).toMatchObject({ literal: "Bb" });
   });
 
@@ -130,12 +130,12 @@ describe("transportarDocumento", () => {
 
   it("arrastra los errores de sintaxis del documento de partida", () => {
     const documento = transportarDocumento(
-      parsearChordPro("[Cdim]x"),
+      parsearChordPro("[Cx]x"),
       "C",
       "G",
     );
     expect(documento.errores).toMatchObject([
-      { clase: "acorde-no-reconocido", literal: "Cdim" },
+      { clase: "acorde-no-reconocido", literal: "Cx" },
     ]);
   });
 });

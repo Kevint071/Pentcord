@@ -121,7 +121,7 @@ describe("Aportar · canción nueva", () => {
     render(<Aportar cancionId={null} />);
 
     rellenarDatos("Cuando salga el sol", "Aksel");
-    escribirCancion("[Cadd9]Hola");
+    escribirCancion("[C7b9]Hola");
 
     expect(
       screen.getByText(/no sabe transportar/i),

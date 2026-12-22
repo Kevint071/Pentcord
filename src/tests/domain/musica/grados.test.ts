@@ -75,14 +75,14 @@ describe("gradoAAcorde", () => {
   });
 
   it("devuelve null para lo que no es un grado", () => {
-    for (const basura of ["", "0", "8", "H", "1x", "6dim", "1/", "/3", "1/8", "b", "11"]) {
+    for (const basura of ["", "0", "8", "H", "1x", "1/", "/3", "1/8", "b", "11"]) {
       expect(gradoAAcorde(basura, DO)).toBeNull();
     }
   });
 });
 
 describe("ida y vuelta", () => {
-  it("no pierde nada en ninguna de las 12 tónicas por 12 raíces por 7 calidades", () => {
+  it("no pierde nada en ninguna de las 12 tónicas por 12 raíces por todas las calidades", () => {
     for (let tonica = 0; tonica < 12; tonica++) {
       for (let raiz = 0; raiz < 12; raiz++) {
         for (const calidad of CALIDADES) {

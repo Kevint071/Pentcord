@@ -71,7 +71,7 @@ export type ClaseDePitch =
   | 10
   | 11;
 
-/** Las siete calidades de acorde que soporta el MVP (RN-005). */
+/** Las calidades de acorde que se saben leer y transportar (RN-005). */
 export type Calidad =
   | "mayor"
   | "menor"
@@ -79,7 +79,25 @@ export type Calidad =
   | "maj7"
   | "m7"
   | "sus2"
-  | "sus4";
+  | "sus4"
+  | "dim"
+  | "dim7"
+  | "m7b5"
+  | "aug"
+  | "aug7"
+  | "6"
+  | "m6"
+  | "9"
+  | "maj9"
+  | "m9"
+  | "add9"
+  | "madd9"
+  | "mmaj7"
+  | "7sus4"
+  | "5"
+  | "11"
+  | "m11"
+  | "13";
 
 /**
  * Un acorde ya interpretado: sin ortografía y sin tonalidad. El nombre con el

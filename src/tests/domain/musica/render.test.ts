@@ -79,26 +79,26 @@ describe("renderizar · modo grados (RN-004)", () => {
 
 describe("renderizar · acordes no reconocidos (RN-005)", () => {
   it("los pinta tal cual, marcados, sin romper el resto de la línea", () => {
-    const cifrado = renderizar(parsearChordPro("[Cadd9]uno [G]dos"), {
+    const cifrado = renderizar(parsearChordPro("[C7b9]uno [G]dos"), {
       tonoOriginal: "C",
       tono: "Eb",
       modo: "notas",
     });
 
     expect(segmentos(cifrado)).toEqual([
-      { acorde: "Cadd9", reconocido: false, texto: "uno   " },
+      { acorde: "C7b9", reconocido: false, texto: "uno  " },
       { acorde: "Bb", reconocido: true, texto: "dos" },
     ]);
   });
 
   it("tampoco los convierte a grados", () => {
-    const cifrado = renderizar(parsearChordPro("[Cadd9]uno"), {
+    const cifrado = renderizar(parsearChordPro("[C7b9]uno"), {
       tonoOriginal: "C",
       tono: "C",
       modo: "grados",
     });
     expect(segmentos(cifrado)[0]).toMatchObject({
-      acorde: "Cadd9",
+      acorde: "C7b9",
       reconocido: false,
     });
   });

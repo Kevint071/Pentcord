@@ -105,7 +105,7 @@ describe("Visor", () => {
 
   test("un acorde fuera de los tipos soportados se marca sin romper el resto", async () => {
     pedirApiMock.mockResolvedValue(
-      versionDeEjemplo({ contenidoChordpro: "[Cadd9]Hola [G]mundo" }),
+      versionDeEjemplo({ contenidoChordpro: "[C7b9]Hola [G]mundo" }),
     );
 
     const { container } = render(<Visor versionId="12" />);
@@ -116,7 +116,7 @@ describe("Visor", () => {
         "Un acorde no está entre los tipos que PentCord reconoce. Se muestran tal y como los escribió quien aportó la versión, y no cambian al transportar.",
       ),
     ).toBeInTheDocument();
-    expect(acordes(container)).toEqual(["Cadd9", "G"]);
+    expect(acordes(container)).toEqual(["C7b9", "G"]);
   });
 
   test("una versión que no existe (o no es visible) lleva al estado vacío, no a un error", async () => {

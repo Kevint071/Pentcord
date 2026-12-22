@@ -139,28 +139,28 @@ describe("parsearChordPro · errores con línea y columna exactas (RN-013)", () 
   });
 
   it("conserva el literal del acorde no reconocido en su sitio (RN-005)", () => {
-    const documento = parsearChordPro("Aunque el [Cadd9]camino");
+    const documento = parsearChordPro("Aunque el [C7b9]camino");
 
     expect(documento.errores).toMatchObject([
       {
         clase: "acorde-no-reconocido",
         linea: 1,
         columna: 11,
-        literal: "Cadd9",
+        literal: "C7b9",
       },
     ]);
     const linea = documento.lineas[0];
     if (linea.tipo !== "letra") throw new Error("esperaba una línea de letra");
     expect(linea.segmentos[1].acorde).toEqual({
       acorde: null,
-      literal: "Cadd9",
+      literal: "C7b9",
       linea: 1,
       columna: 11,
     });
   });
 
   it("acumula todos los errores en vez de parar en el primero", () => {
-    const documento = parsearChordPro("[Cdim]uno\n{xyz}\n[G]dos [");
+    const documento = parsearChordPro("[Cx]uno\n{xyz}\n[G]dos [");
 
     expect(documento.errores.map((e) => [e.clase, e.linea, e.columna])).toEqual([
       ["acorde-no-reconocido", 1, 1],

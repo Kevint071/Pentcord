@@ -1,23 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CALIDADES, nombrarAcorde, parsearAcorde } from "@/domain/musica/acordes";
+import { nombrarAcorde, parsearAcorde } from "@/domain/musica/acordes";
 import type { Acorde } from "@/domain/musica/tipos";
 
-describe("CALIDADES", () => {
-  it("son exactamente las siete calidades de RN-005", () => {
-    expect(CALIDADES).toEqual([
-      "mayor",
-      "menor",
-      "septima",
-      "maj7",
-      "m7",
-      "sus2",
-      "sus4",
-    ]);
-  });
-});
-
 describe("parsearAcorde", () => {
-  it("lee las siete calidades sobre la misma raíz", () => {
+  it("lee las calidades básicas sobre la misma raíz", () => {
     expect(parsearAcorde("C")).toEqual({ raiz: 0, calidad: "mayor", bajo: null });
     expect(parsearAcorde("Cm")).toEqual({ raiz: 0, calidad: "menor", bajo: null });
     expect(parsearAcorde("C7")).toEqual({ raiz: 0, calidad: "septima", bajo: null });
@@ -38,6 +24,11 @@ describe("parsearAcorde", () => {
     expect(parsearAcorde("CMaj7")?.calidad).toBe("maj7");
     expect(parsearAcorde("Cmin7")?.calidad).toBe("m7");
     expect(parsearAcorde("Csus")?.calidad).toBe("sus4");
+    expect(parsearAcorde("C°7")?.calidad).toBe("dim7");
+    expect(parsearAcorde("Cø")?.calidad).toBe("m7b5");
+    expect(parsearAcorde("C+")?.calidad).toBe("aug");
+    expect(parsearAcorde("C-7")?.calidad).toBe("m7");
+    expect(parsearAcorde("CmM7")?.calidad).toBe("mmaj7");
   });
 
   it("lee acordes con bajo", () => {
@@ -46,7 +37,7 @@ describe("parsearAcorde", () => {
   });
 
   it("devuelve null para las calidades fuera de RN-005", () => {
-    for (const fuera of ["Cadd9", "C9", "Cdim", "Caug", "C6", "Cm7b5", "C11"]) {
+    for (const fuera of ["C7b9", "C6/9", "Cadd11", "C7#11", "CtoString"]) {
       expect(parsearAcorde(fuera)).toBeNull();
     }
   });
